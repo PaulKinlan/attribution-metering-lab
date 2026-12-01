@@ -80,6 +80,23 @@
         </p>
       </section>
 
+      <section class="why-callout" aria-label="Why this lab exists and what it is useful for">
+        <div class="why-callout-grid">
+          <div class="why-callout-item">
+            <span class="why-label">Why this exists</span>
+            <p>Automated fetching without attribution or usage receipts drains publisher bandwidth and nudges open sites toward restrictive paywalls.</p>
+          </div>
+          <div class="why-callout-item">
+            <span class="why-label">What it is good for</span>
+            <p>Issuing signed <code>X-Attribution-Receipt</code> headers and <code>#:~:text=</code> verifiable quote links tracked in a Durable Object ledger alongside an interactive publisher-economics model.</p>
+          </div>
+          <div class="why-callout-item">
+            <span class="why-label">What to try first</span>
+            <p>Select the <code>hypermedia</code> document and click <strong>Issue Quoted Span</strong> (or <strong>GET /api/quote/:docId</strong>), redeem both a valid receipt via <strong>Verify Valid Click (POST 200)</strong> and a tampered receipt via <strong>Tamper &amp; Submit (401)</strong>, and adjust the <strong>3-Model Publisher Sustainability</strong> sliders.</p>
+          </div>
+        </div>
+      </section>
+
       <section class="concept-grid" aria-label="Core architecture overview">
         <article class="concept-card">
           <p class="card-step">1. The Problem</p>
