@@ -530,6 +530,64 @@
         </section>
       </section>
 
+      <section class="dev-blueprint" aria-label="Developer code and future of web development blueprint">
+        <div class="blueprint-header">
+          <span class="blueprint-eyebrow">Developer Code &amp; Future of Web Development</span>
+          <h2>What You Actually Write With This Pattern</h2>
+          <p class="blueprint-intro">Attaching HMAC-SHA256 <code>X-Attribution-Receipt</code> headers, <code>#:~:text=</code> deep-link fragments, and a Durable Object SQLite <code>AttributionLedger</code> to reconcile span fetches with referral clicks.</p>
+        </div>
+        <div class="blueprint-compare">
+          <div class="blueprint-col">
+            <span class="blueprint-col-label blueprint-label-today">Today's pattern (the friction)</span>
+            <pre class="code-view blueprint-code" tabindex="0"><code>GET /articles/edge-metering HTTP/1.1
+User-Agent: AutomatedFetcher/1.0
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+&lt;!-- Full document fetched; downstream summary omits span provenance.
+     Publisher sees raw egress cost with no cryptographic receipt
+     connecting transcluded answers back to referral click-throughs. --&gt;</code></pre>
+          </div>
+          <div class="blueprint-col">
+            <span class="blueprint-col-label blueprint-label-future">With this pattern (what you author)</span>
+            <pre class="code-view blueprint-code" tabindex="0"><code>GET /api/quote?docId=edge-metering&amp;spanId=s1&amp;session=demo HTTP/1.1
+
+HTTP/1.1 200 OK
+X-Attribution-Receipt: v1.eyJ2IjoxLCJqdGkiOi...sigB64
+X-Attribution-Policy: metered-transclusion; v=1
+X-Text-Fragment: https://origin.example/doc#:~:text=quoted%20span
+
+// Client cites fragmentUrl and settles verified referral clicks:
+POST /api/click-receipt { "sessionId": "demo", "receipt": "v1..." }</code></pre>
+          </div>
+        </div>
+        <details class="blueprint-details" open>
+          <summary>Core Plumbing Required Today (Browser + Edge / Protocol Contract)</summary>
+          <pre class="code-view blueprint-code" tabindex="0"><code>// src/metering.ts + public/lib/economics.js + src/worker.ts (AttributionLedger DO)
+const fragmentUrl = buildTextFragmentUrl(doc.url, span.text, { prefix: span.prefix });
+const receipt = await mintQuoteReceipt({ docId, spanText: span.text, origin, keySecret });
+// WebCrypto HMAC-SHA256 signs "v1." + base64url({ v: 1, jti, docId, spanHash, origin, iat, exp })
+// AttributionLedger persists counts &amp; replay state in Durable Object SQLite:
+//   INSERT INTO ledger_events (...) / INSERT INTO redeemed_receipts (receipt_id, doc_id, redeemed_at)
+const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_secret, nowSec });
+// simulatePublisherEconomics() computes breakEvenCtr across zero-click vs. metered-attribution</code></pre>
+        </details>
+        <div class="blueprint-shifts">
+          <div class="blueprint-shift-card">
+            <span class="blueprint-shift-label">What disappears</span>
+            <p>Unattributed full-page scrapes and binary allow-all vs. 403-block postures where publisher bandwidth produces zero measurable downstream click attribution.</p>
+          </div>
+          <div class="blueprint-shift-card">
+            <span class="blueprint-shift-label">What becomes explicit</span>
+            <p>Signed HMAC-SHA256 <code>X-Attribution-Receipt</code> tokens (<code>mintQuoteReceipt()</code>), W3C <code>#:~:text=</code> deep links (<code>buildTextFragmentUrl()</code>), SQLite deduplication in <code>AttributionLedger</code>, and transparent break-even curves.</p>
+          </div>
+          <div class="blueprint-shift-card">
+            <span class="blueprint-shift-label">Platform gaps remaining</span>
+            <p><code>X-Attribution-Receipt</code> and <code>X-Attribution-Policy</code> are application-layer conventions rather than standardized HTTP headers, and click reconciliation requires clients to carry receipts or fragment URLs.</p>
+          </div>
+        </div>
+      </section>
+
       <!-- Dark HTTP Wire & Durable Object Inspector -->
       <section class="wire-section" aria-labelledby="inspector-heading">
         <div class="section-head">
