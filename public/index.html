@@ -535,6 +535,13 @@
           <span class="blueprint-eyebrow">Developer Code &amp; Future of Web Development</span>
           <h2>What You Actually Write With This Pattern</h2>
           <p class="blueprint-intro">Attaching HMAC-SHA256 <code>X-Attribution-Receipt</code> headers, <code>#:~:text=</code> deep-link fragments, and a Durable Object SQLite <code>AttributionLedger</code> to reconcile span fetches with referral clicks.</p>
+          <div class="blueprint-files" aria-label="Real implementation source files">
+            <span class="blueprint-files-label">Real source files:</span>
+            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/public/index.html" target="_blank" rel="noopener noreferrer">public/index.html</a>
+            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/src/metering.ts" target="_blank" rel="noopener noreferrer">src/metering.ts</a>
+            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/public/app.js" target="_blank" rel="noopener noreferrer">public/app.js</a>
+            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/src/worker.ts" target="_blank" rel="noopener noreferrer">src/worker.ts</a>
+          </div>
         </div>
         <div class="blueprint-compare">
           <div class="blueprint-col">
@@ -561,6 +568,46 @@ X-Text-Fragment: https://origin.example/doc#:~:text=quoted%20span
 POST /api/click-receipt { "sessionId": "demo", "receipt": "v1..." }</code></pre>
           </div>
         </div>
+        <details class="blueprint-details blueprint-setup" open>
+          <summary>Complete Page Setup: Real Definition, HTML Markup &amp; Wiring</summary>
+          <p class="blueprint-setup-note">Quote and verification DOM bindings in <code>public/index.html</code>, complete HMAC-SHA256 <code>QuoteReceiptPayload</code> and <code>#:~:text=</code> builder from <code>src/metering.ts</code> and <code>public/lib/economics.js</code>, client issuance/redemption in <code>public/app.js</code>, and <code>AttributionLedger</code> SQLite tables in <code>src/worker.ts</code>.</p>
+          <pre class="code-view blueprint-code" tabindex="0"><code>&lt;!-- 1. Page HTML Setup (public/index.html) --&gt;
+&lt;form id="quote-form" class="quote-form"&gt;
+  &lt;select id="doc-select"&gt;&lt;/select&gt;&lt;select id="span-select"&gt;&lt;/select&gt;
+  &lt;button type="submit" id="issue-quote-btn"&gt;GET /api/quote/:docId&lt;/button&gt;
+&lt;/form&gt;
+&lt;a id="issued-fragment-link" class="fragment-link is-empty" target="_blank" rel="noopener noreferrer"&gt;—&lt;/a&gt;
+&lt;code class="receipt-token" id="issued-receipt-token"&gt;—&lt;/code&gt;
+&lt;button type="button" id="verify-click-btn" disabled&gt;Verify Valid Click (POST 200)&lt;/button&gt;
+&lt;button type="button" id="tamper-click-btn" disabled&gt;Tamper &amp;amp; Submit (401)&lt;/button&gt;
+&lt;script type="module" src="/app.js"&gt;&lt;/script&gt;
+
+// 2. Signed Receipt Payload, #:~:text= Builder &amp; SQLite Schema (src/metering.ts + economics.js + worker.ts)
+const payload = {
+  v: 1, jti: receiptId, docId, spanHash: await hashSpanText(normalizedSpan),
+  spanChars: normalizedSpan.length, origin, sessionId, iat, exp: iat + 3600
+}; // signed as "v1." + base64url(payload) + "." + hmacSha256B64
+export function encodeTextFragmentComponent(value) {
+  return encodeURIComponent(value.trim()).replace(/-/g, "%2D");
+}
+// AttributionLedger DO SQLite tables (src/worker.ts):
+// CREATE TABLE IF NOT EXISTS ledger_meta (
+//   id INTEGER PRIMARY KEY CHECK (id = 1), session_id TEXT NOT NULL, hmac_secret TEXT NOT NULL,
+//   key_fingerprint TEXT NOT NULL, transclusion_reads INTEGER NOT NULL DEFAULT 0,
+//   click_throughs INTEGER NOT NULL DEFAULT 0, rejected_clicks INTEGER NOT NULL DEFAULT 0,
+//   duplicate_clicks INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+// );
+// CREATE TABLE IF NOT EXISTS redeemed_receipts (receipt_id TEXT PRIMARY KEY, doc_id TEXT NOT NULL, redeemed_at INTEGER NOT NULL);
+
+// 3. Page Bootstrap &amp; Edge Durable Object Wiring (public/app.js + src/worker.ts)
+const { res, body } = await apiJson(`/api/quote/${encodeURIComponent(docId)}?session=${state.sessionId}&amp;span=${spanId}`);
+await apiJson("/api/click-receipt", {
+  method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ sessionId: state.sessionId, receipt: state.lastReceipt })
+});
+// src/worker.ts: GET /api/quote/:docId -&gt; stub.issueQuote(...) emits X-Attribution-Receipt + X-Text-Fragment
+// POST /api/click-receipt -&gt; stub.verifyAndRecordClick(...) returns 200 (deduplicated flag) or 401</code></pre>
+        </details>
         <details class="blueprint-details" open>
           <summary>Core Plumbing Required Today (Browser + Edge / Protocol Contract)</summary>
           <pre class="code-view blueprint-code" tabindex="0"><code>// src/metering.ts + public/lib/economics.js + src/worker.ts (AttributionLedger DO)
