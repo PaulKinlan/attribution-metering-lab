@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Attribution Metering Lab — Signed Quote Receipts &amp; Text Fragments</title>
+    <meta
+      name="description"
+      content="Interactive edge workbench demonstrating URL text fragments, HMAC-SHA256 X-Attribution-Receipt headers, SQLite Durable Object read-to-click metering, and 3-model publisher economics."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="top-bar">
+      <nav class="top-bar-inner" aria-label="Primary references and specifications">
+        <div class="breadcrumbs">
+          <a href="https://aifoc.us/" target="_blank" rel="noopener noreferrer">aifoc.us</a>
+          <span aria-hidden="true">/</span>
+          <a
+            href="https://aifoc.us/a-link-is-all-you-need/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            a-link-is-all-you-need
+          </a>
+          <span aria-hidden="true">/</span>
+          <a href="https://aifoc.us/hypermedia/" target="_blank" rel="noopener noreferrer">
+            hypermedia
+          </a>
+          <span aria-hidden="true">/</span>
+          <a
+            href="https://aifoc.us/hyper-content-negotiation/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            hyper-content-negotiation
+          </a>
+        </div>
+        <div class="spec-links">
+          <a
+            href="https://github.com/PaulKinlan/attribution-metering-lab"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+          <a
+            href="https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Spec: #:~:text=
+          </a>
+          <a
+            href="https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Spec: SubtleCrypto.sign
+          </a>
+        </div>
+      </nav>
+    </header>
+
+    <main class="page">
+      <section class="masthead">
+        <p class="eyebrow">Edge Attribution &amp; Hypermedia Metering Prototype</p>
+        <h1>Attribution Metering Lab</h1>
+        <p class="lead">
+          An interactive Cloudflare Worker and SQLite Durable Object workbench for issuing signed
+          <code>X-Attribution-Receipt</code> tokens alongside W3C <code>#:~:text=</code> fragments,
+          verifying reader click-throughs at the edge, and modeling monthly publisher sustainability
+          across extraction and metering policies.
+        </p>
+      </section>
+
+      <section class="concept-grid" aria-label="Core architecture overview">
+        <article class="concept-card">
+          <p class="card-step">1. The Problem</p>
+          <h2>Unattributed Scraping Breaks Feedback Loops</h2>
+          <p>
+            Automated pipelines fetch full origin pages to synthesize answers while returning
+            little or no clickable telemetry. Publishers absorb origin egress and compute costs
+            without verifiable records separating extraction volume from reader visits.
+          </p>
+        </article>
+        <article class="concept-card">
+          <p class="card-step">2. The Goal</p>
+          <h2>Tie Quoted Spans to Verifiable Receipts</h2>
+          <p>
+            Pair every extracted passage with an exact <code>#:~:text=</code> Text Fragment link
+            and an origin-signed <code>X-Attribution-Receipt</code> token so publishers can track
+            transclusion reads against authenticated human click-throughs.
+          </p>
+        </article>
+        <article class="concept-card">
+          <p class="card-step">3. How It Works</p>
+          <h2>Edge SQLite Ledger + HMAC Verification</h2>
+          <p>
+            <code>GET /api/quote/:docId</code> increments <code>transclusion_reads</code> in a
+            session-scoped SQLite Durable Object and emits an HMAC-SHA256 receipt header.
+            <code>POST /api/click-receipt</code> verifies the token, deduplicates replays, logs
+            <code>click_throughs++</code>, and rejects tampering with HTTP <code>401</code>.
+          </p>
+        </article>
+      </section>
+
+      <figure class="diagram-card">
+        <div class="diagram-header">
+          <span class="section-label">Runtime Flow &amp; Verification Boundary</span>
+          <span class="diagram-note">All cryptographic state lives in session SQLite DO</span>
+        </div>
+        <svg
+          class="architecture-svg"
+          viewBox="0 0 960 210"
+          role="img"
+          aria-labelledby="arch-title arch-desc"
+        >
+          <title id="arch-title">Attribution Metering Architecture</title>
+          <desc id="arch-desc">
+            Four-stage flow: Publisher Origin issues Quoted Span with X-Attribution-Receipt header
+            and text fragment URL, client navigates via Reader Click-Through, and Edge
+            AttributionLedger SQLite Durable Object verifies signatures and reconciles read-to-click
+            counters.
+          </desc>
+          <defs>
+            <marker
+              id="arrow"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1 1 L 9 5 L 1 9 z" fill="#1d4ed8" />
+            </marker>
+            <marker
+              id="arrow-teal"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1 1 L 9 5 L 1 9 z" fill="#0f766e" />
+            </marker>
+          </defs>
+
+          <!-- Stage 1 -->
+          <rect x="16" y="34" width="195" height="128" rx="8" fill="#ffffff" stroke="#cfc8b8" stroke-width="1.5" />
+          <text x="32" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">STAGE 1</text>
+          <text x="32" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Publisher Origin</text>
+          <text x="32" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#1d4ed8">GET /api/quote/:docId</text>
+          <text x="32" y="124" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Selects essay &amp; span</text>
+          <text x="32" y="142" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Mints HMAC-SHA256 token</text>
+
+          <!-- Arrow 1 -> 2 -->
+          <line x1="211" y1="98" x2="253" y2="98" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Stage 2 -->
+          <rect x="259" y="34" width="218" height="128" rx="8" fill="#faf8f4" stroke="#1d4ed8" stroke-width="1.5" />
+          <text x="275" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#1d4ed8">STAGE 2 · HTTP 200</text>
+          <text x="275" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Quoted Span + Headers</text>
+          <text x="275" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#161614">X-Attribution-Receipt</text>
+          <text x="275" y="124" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e">#:~:text=start%20tokens</text>
+          <text x="275" y="144" font-family="Inter, sans-serif" font-size="12" fill="#57534e">DO: transclusion_reads++</text>
+
+          <!-- Arrow 2 -> 3 -->
+          <line x1="477" y1="98" x2="519" y2="98" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)" />
+
+          <!-- Stage 3 -->
+          <rect x="525" y="34" width="195" height="128" rx="8" fill="#ffffff" stroke="#cfc8b8" stroke-width="1.5" />
+          <text x="541" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">STAGE 3</text>
+          <text x="541" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Reader Click-Through</text>
+          <text x="541" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e">POST /api/click-receipt</text>
+          <text x="541" y="124" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Submits signed token</text>
+          <text x="541" y="142" font-family="Inter, sans-serif" font-size="12" fill="#991b1b">Tampered payload -&gt; 401</text>
+
+          <!-- Arrow 3 -> 4 -->
+          <line x1="720" y1="98" x2="758" y2="98" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Stage 4 -->
+          <rect x="764" y="24" width="180" height="148" rx="8" fill="#18181b" stroke="#161614" stroke-width="1.5" />
+          <text x="778" y="48" font-family="JetBrains Mono, monospace" font-size="11" fill="#a1a1aa">STAGE 4 · SQLITE DO</text>
+          <text x="778" y="70" font-family="Newsreader, serif" font-size="17" font-weight="600" fill="#f4f4f5">AttributionLedger</text>
+          <text x="778" y="96" font-family="JetBrains Mono, monospace" font-size="11" fill="#93c5fd">ledger_meta (HMAC key)</text>
+          <text x="778" y="116" font-family="JetBrains Mono, monospace" font-size="11" fill="#86efac">transclusion_reads</text>
+          <text x="778" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#86efac">click_throughs</text>
+          <text x="778" y="156" font-family="JetBrains Mono, monospace" font-size="11" fill="#fca5a5">redeemed_receipts / 401</text>
+
+          <!-- Bottom audit caption inside diagram -->
+          <text x="16" y="192" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">
+            Trust boundary: session HMAC secret remains isolated inside AttributionLedger SQLite storage; clients receive compact v1.&lt;payload&gt;.&lt;hmac&gt; receipts only.
+          </text>
+        </svg>
+        <figcaption class="diagram-caption">
+          Every quote issuance and click verification writes atomically to the session's SQLite
+          Durable Object (`AttributionLedger`), producing an auditable read-to-click ratio.
+        </figcaption>
+      </figure>
+
+      <section class="try-strip" aria-labelledby="try-heading">
+        <div class="section-head">
+          <h2 id="try-heading">3 Things To Try</h2>
+          <p class="section-sub">Execute the full attribution cycle directly against the edge Worker.</p>
+        </div>
+        <div class="try-grid">
+          <article class="try-card">
+            <span class="try-num">01</span>
+            <h3>Request Quoted Span</h3>
+            <p>
+              Fetch <code>GET /api/quote/:docId</code> to mint an <code>X-Attribution-Receipt</code>
+              header and <code>#:~:text=</code> link while incrementing <code>transclusion_reads</code>.
+            </p>
+            <button type="button" class="btn btn-primary" id="try-quote-btn">
+              Issue Quoted Span
+            </button>
+          </article>
+
+          <article class="try-card">
+            <span class="try-num">02</span>
+            <h3>Simulate Click vs. Tampering</h3>
+            <p>
+              Verify the issued receipt via <code>POST /api/click-receipt</code> (HTTP
+              <code>200</code>, <code>click_throughs++</code>) or mutate a token byte to trigger
+              HTTP <code>401</code>.
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-teal" id="try-verify-btn">
+                Verify Click (200)
+              </button>
+              <button type="button" class="btn btn-danger" id="try-tamper-btn">
+                Tamper Receipt (401)
+              </button>
+            </div>
+          </article>
+
+          <article class="try-card">
+            <span class="try-num">03</span>
+            <h3>Tune Publisher Economics</h3>
+            <p>
+              Compare monthly net sustainability across Zero-Click Scraping, Hard Paywall, and
+              Metered Attribution under low vs. healthy click-through rates.
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" id="preset-collapse-btn">
+                Preset: 0.4% CTR
+              </button>
+              <button type="button" class="btn btn-secondary" id="preset-healthy-btn">
+                Preset: 4.5% CTR
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="workbench-grid" aria-label="Interactive attribution and economics workbench">
+        <!-- Left column: Protocol & Durable Object Ledger -->
+        <section class="panel" aria-labelledby="protocol-heading">
+          <div class="panel-header">
+            <div>
+              <p class="section-label">Live Edge Protocol</p>
+              <h2 id="protocol-heading">Quote Issuer &amp; Durable Object Ledger</h2>
+            </div>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              popovertarget="receipt-grammar-popover"
+              id="grammar-popover-btn"
+            >
+              Receipt Grammar
+            </button>
+          </div>
+
+          <div id="receipt-grammar-popover" popover="auto" class="popover-box">
+            <h3><code>X-Attribution-Receipt</code> Token Structure</h3>
+            <p>
+              Tokens use three dot-separated Base64URL segments:
+              <code>v1.&lt;payloadB64&gt;.&lt;hmacSha256B64&gt;</code>.
+            </p>
+            <ul class="compact-list">
+              <li><code>jti</code>: 96-bit unique receipt identifier for replay deduplication</li>
+              <li><code>docId</code> &amp; <code>spanHash</code>: SHA-256 digest of normalized quoted text</li>
+              <li><code>sessionId</code>: binds receipt to one <code>AttributionLedger</code> DO</li>
+              <li><code>iat</code> / <code>exp</code>: epoch seconds validity window (3600s default)</li>
+            </ul>
+          </div>
+
+          <!-- Session Controls -->
+          <div class="session-bar">
+            <div class="field-inline">
+              <label for="session-id-input">Ledger Session</label>
+              <input
+                id="session-id-input"
+                type="text"
+                class="mono-input"
+                maxlength="64"
+                pattern="[A-Za-z0-9_-]+"
+                autocomplete="off"
+              />
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="load-session-btn">
+                Load
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="new-session-btn">
+                New Session
+              </button>
+              <button type="button" class="btn btn-ghost-danger btn-sm" id="reset-ledger-btn">
+                Reset Ledger
+              </button>
+            </div>
+          </div>
+
+          <!-- Live DO Counters -->
+          <div class="metrics-strip" aria-label="Durable Object ledger counters">
+            <div class="metric-tile">
+              <span class="metric-label">Transclusion Reads</span>
+              <span class="metric-value" id="stat-reads">0</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">Verified Clicks</span>
+              <span class="metric-value ok-text" id="stat-clicks">0</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">Observed CTR</span>
+              <span class="metric-value" id="stat-ctr">0.0%</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">Rejected (401) / Dup</span>
+              <span class="metric-value danger-text" id="stat-rejected">0 / 0</span>
+            </div>
+          </div>
+          <p class="key-meta">
+            Session DO Key Fingerprint: <code id="stat-fingerprint">uninitialized</code>
+          </p>
+
+          <!-- Quote Selector Form -->
+          <form id="quote-form" class="quote-form">
+            <div class="form-row">
+              <div class="field">
+                <label for="doc-select">Publisher Document</label>
+                <select id="doc-select"></select>
+              </div>
+              <div class="field">
+                <label for="span-select">Target Paragraph Span</label>
+                <select id="span-select"></select>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="issue-quote-btn">
+                GET /api/quote/:docId
+              </button>
+              <span class="form-hint" id="doc-summary">Select an essay and span to issue a receipt.</span>
+            </div>
+          </form>
+
+          <!-- Issued Receipt Card -->
+          <div class="citation-card" aria-live="polite">
+            <div class="citation-head">
+              <span class="section-label">Issued Citation &amp; Signed Receipt</span>
+              <span class="status-pill" id="action-status" role="status">Ready</span>
+            </div>
+
+            <blockquote class="quoted-span" id="issued-span-text">
+              Issue a quote to generate a deep-linked #:~:text= fragment URL and X-Attribution-Receipt token.
+            </blockquote>
+
+            <div class="artifact-row">
+              <div class="artifact-label">Text Fragment Link (<code>#:~:text=</code>)</div>
+              <div class="artifact-value-wrap">
+                <a
+                  id="issued-fragment-link"
+                  class="fragment-link is-empty"
+                  href="#protocol-heading"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  —
+                </a>
+                <button type="button" class="btn btn-secondary btn-xs" id="copy-fragment-btn" disabled>
+                  Copy URL
+                </button>
+              </div>
+            </div>
+
+            <div class="artifact-row">
+              <div class="artifact-label">HTTP Header <code>X-Attribution-Receipt</code></div>
+              <code class="receipt-token" id="issued-receipt-token">—</code>
+            </div>
+
+            <div class="verify-actions">
+              <button type="button" class="btn btn-teal" id="verify-click-btn" disabled>
+                Verify Valid Click (POST 200)
+              </button>
+              <button type="button" class="btn btn-secondary" id="dedupe-click-btn" disabled>
+                Replay Duplicate
+              </button>
+              <button type="button" class="btn btn-danger" id="tamper-click-btn" disabled>
+                Tamper &amp; Submit (401)
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right column: Publisher Economics Simulator -->
+        <section class="panel" aria-labelledby="econ-heading">
+          <div class="panel-header">
+            <div>
+              <p class="section-label">Economic Modeling</p>
+              <h2 id="econ-heading">3-Model Publisher Sustainability</h2>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="sync-ctr-btn" disabled>
+                Use Live DO CTR
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="reset-econ-btn">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <div class="sliders-grid">
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label for="slider-queries">Monthly Queries</label>
+                <output id="out-queries" for="slider-queries">1,000,000</output>
+              </div>
+              <input
+                id="slider-queries"
+                type="range"
+                min="100000"
+                max="5000000"
+                step="50000"
+                value="1000000"
+              />
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label for="slider-crawl-rate">Origin Crawl Rate (fetches / query)</label>
+                <output id="out-crawl-rate" for="slider-crawl-rate">2.5x</output>
+              </div>
+              <input
+                id="slider-crawl-rate"
+                type="range"
+                min="0.2"
+                max="8.0"
+                step="0.1"
+                value="2.5"
+              />
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label for="slider-ctr">Referral CTR (%)</label>
+                <output id="out-ctr" for="slider-ctr">4.0%</output>
+              </div>
+              <input
+                id="slider-ctr"
+                type="range"
+                min="0"
+                max="15"
+                step="0.1"
+                value="4.0"
+              />
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label for="slider-crawl-cost">Crawl Cost / 1k Fetches ($)</label>
+                <output id="out-crawl-cost" for="slider-crawl-cost">$0.50</output>
+              </div>
+              <input
+                id="slider-crawl-cost"
+                type="range"
+                min="0.05"
+                max="5.00"
+                step="0.05"
+                value="0.50"
+              />
+            </div>
+
+            <div class="slider-control slider-control-wide">
+              <div class="slider-label-row">
+                <label for="slider-referral-val">Referral Value / Verified Click ($)</label>
+                <output id="out-referral-val" for="slider-referral-val">$0.08</output>
+              </div>
+              <input
+                id="slider-referral-val"
+                type="range"
+                min="0.01"
+                max="0.50"
+                step="0.01"
+                value="0.08"
+              />
+            </div>
+          </div>
+
+          <div class="breakeven-banner" id="breakeven-banner">
+            Break-even CTR for Model C: <strong id="breakeven-ctr-value">0.63%</strong>
+          </div>
+
+          <div class="models-stack" id="models-container" aria-live="polite"></div>
+        </section>
+      </section>
+
+      <!-- Dark HTTP Wire & Durable Object Inspector -->
+      <section class="wire-section" aria-labelledby="inspector-heading">
+        <div class="section-head">
+          <h2 id="inspector-heading">HTTP Receipt &amp; Durable Object Inspector</h2>
+          <p class="section-sub">
+            Live HTTP status, response headers, SQLite ledger rows, and decoded signature trace.
+          </p>
+        </div>
+
+        <div class="wire-accordion">
+          <details class="wire-details" name="wire" open>
+            <summary class="wire-summary">
+              <span>Live HTTP Wire &amp; Header Exchange</span>
+              <span class="wire-summary-meta" id="wire-summary-status">No request yet</span>
+            </summary>
+            <div class="wire-body">
+              <div class="wire-meta-bar">
+                <span id="wire-request-line">GET /api/docs</span>
+                <span class="wire-badge" id="wire-status-badge">—</span>
+              </div>
+              <div class="wire-columns">
+                <div>
+                  <p class="wire-pane-title">Response Headers</p>
+                  <pre class="code-view" id="wire-headers-pre">Waiting for request...</pre>
+                </div>
+                <div>
+                  <p class="wire-pane-title">Response JSON Payload</p>
+                  <pre class="code-view" id="wire-body-pre">Waiting for request...</pre>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="wire-details" name="wire">
+            <summary class="wire-summary">
+              <span>Durable Object SQLite Audit Log (<code>AttributionLedger</code>)</span>
+              <span class="wire-summary-meta" id="ledger-events-count">0 events</span>
+            </summary>
+            <div class="wire-body">
+              <pre class="code-view" id="wire-ledger-pre">No ledger events recorded for this session yet.</pre>
+            </div>
+          </details>
+
+          <details class="wire-details" name="wire">
+            <summary class="wire-summary">
+              <span>Receipt Token Payload &amp; SubtleCrypto Verification Trace</span>
+              <span class="wire-summary-meta" id="trace-summary-meta">HMAC-SHA256</span>
+            </summary>
+            <div class="wire-body">
+              <pre class="code-view" id="wire-trace-pre">Issue or verify a quote receipt to inspect decoded Base64URL fields.</pre>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
