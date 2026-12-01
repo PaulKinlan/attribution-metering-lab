@@ -103,6 +103,13 @@ function getLedgerStub(
   return env.ATTRIBUTION_LEDGER.get(id);
 }
 
+const NO_CACHE_STATIC_PATHS = new Set([
+  "/",
+  "/index.html",
+  "/styles.css",
+  "/app.js"
+]);
+
 function withSecurityHeaders(
   response: Response,
   extraHeaders: Record<string, string> = {}
@@ -111,6 +118,8 @@ function withSecurityHeaders(
   headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  headers.delete("X-Frame-Options");
   for (const [key, value] of Object.entries(extraHeaders)) {
     headers.set(key, value);
   }
@@ -468,6 +477,43 @@ export class AttributionLedger extends DurableObject<Env> {
     };
   }
 
+  async recordStripOnCopyLoss(params: {
+    sessionId: string;
+    docId: string;
+    strippedUrl: string;
+  }): Promise<{
+    accepted: false;
+    status: number;
+    reason: string;
+    snapshot: LedgerSnapshot;
+  }> {
+    await this.ensureMeta(params.sessionId);
+    const nowSec = Math.floor(Date.now() / 1000);
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        "UPDATE ledger_meta SET rejected_clicks = rejected_clicks + 1, updated_at = ? WHERE id = 1",
+        nowSec
+      );
+      this.insertEventSync({
+        eventType: "strip_on_copy_unattributed",
+        docId: params.docId || "unknown",
+        receiptId: null,
+        spanHash: null,
+        fragmentUrl: params.strippedUrl || null,
+        statusCode: 400,
+        detail: "Strip-on-copy discarded #:~:text= fragment and X-Attribution-Receipt; visit cannot be attributed",
+        createdAt: nowSec
+      });
+    });
+
+    return {
+      accepted: false,
+      status: 400,
+      reason: "receipt_and_fragment_stripped",
+      snapshot: this.readSnapshotSync()
+    };
+  }
+
   async getSnapshot(sessionId: string): Promise<LedgerSnapshot> {
     await this.ensureMeta(sessionId);
     return this.readSnapshotSync();
@@ -597,12 +643,22 @@ export default {
       }
 
       if (path === "/api/click-receipt" && request.method === "POST") {
-        let body: { sessionId?: string; session?: string; receipt?: string } | null = null;
+        let body: {
+          sessionId?: string;
+          session?: string;
+          receipt?: string;
+          strippedFragment?: boolean;
+          docId?: string;
+          strippedUrl?: string;
+        } | null = null;
         try {
           body = (await request.json()) as {
             sessionId?: string;
             session?: string;
             receipt?: string;
+            strippedFragment?: boolean;
+            docId?: string;
+            strippedUrl?: string;
           };
         } catch {
           return jsonResponse({ verified: false, error: "Invalid JSON request body" }, 400);
@@ -610,6 +666,26 @@ export default {
 
         const rawSession = body?.sessionId ?? body?.session;
         const receipt = typeof body?.receipt === "string" ? body.receipt.trim() : "";
+
+        if (rawSession && typeof rawSession === "string" && body?.strippedFragment && !receipt) {
+          const sessionId = normalizeSessionId(rawSession);
+          const stub = getLedgerStub(env, sessionId);
+          const lost = await stub.recordStripOnCopyLoss({
+            sessionId,
+            docId: typeof body.docId === "string" ? body.docId.slice(0, 64) : "unknown",
+            strippedUrl: typeof body.strippedUrl === "string" ? body.strippedUrl.slice(0, 256) : ""
+          });
+          return jsonResponse(
+            {
+              verified: false,
+              error: "Receipt and #:~:text= fragment were stripped before reaching origin",
+              reason: lost.reason,
+              ledger: lost.snapshot
+            },
+            400
+          );
+        }
+
         if (!rawSession || typeof rawSession !== "string" || !receipt) {
           return jsonResponse(
             { verified: false, error: "Both sessionId and receipt are required" },
@@ -681,7 +757,11 @@ export default {
       }
 
       const assetResponse = await env.ASSETS.fetch(request);
-      return withSecurityHeaders(assetResponse);
+      const cacheHeaders: Record<string, string> =
+        NO_CACHE_STATIC_PATHS.has(path) || path.startsWith("/lib/")
+          ? { "Cache-Control": "no-cache" }
+          : {};
+      return withSecurityHeaders(assetResponse, cacheHeaders);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(JSON.stringify({ event: "unhandled_error", error: message }));

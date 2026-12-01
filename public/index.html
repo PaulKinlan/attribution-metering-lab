@@ -15,6 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap"
     />
     <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
   </head>
   <body>
     <header class="top-bar">
@@ -22,32 +23,16 @@
         <div class="breadcrumbs">
           <a href="https://aifoc.us/" target="_blank" rel="noopener noreferrer">aifoc.us</a>
           <span aria-hidden="true">/</span>
-          <a
-            href="https://aifoc.us/a-link-is-all-you-need/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href="https://aifoc.us/a-link-is-all-you-need/" target="_blank" rel="noopener noreferrer">
             a-link-is-all-you-need
           </a>
           <span aria-hidden="true">/</span>
           <a href="https://aifoc.us/hypermedia/" target="_blank" rel="noopener noreferrer">
             hypermedia
           </a>
-          <span aria-hidden="true">/</span>
-          <a
-            href="https://aifoc.us/hyper-content-negotiation/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            hyper-content-negotiation
-          </a>
         </div>
         <div class="spec-links">
-          <a
-            href="https://github.com/PaulKinlan/attribution-metering-lab"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href="https://github.com/PaulKinlan/attribution-metering-lab" target="_blank" rel="noopener noreferrer">
             GitHub
           </a>
           <a
@@ -70,281 +55,61 @@
 
     <main class="page">
       <section class="masthead">
-        <p class="eyebrow">Edge Attribution &amp; Hypermedia Metering Prototype</p>
-        <h1>Attribution Metering Lab</h1>
+        <p class="eyebrow">Edge Attribution &amp; Hypermedia Metering Lab</p>
+        <h1>Attribution &amp; Metering Protocol Lab</h1>
         <p class="lead">
-          An interactive Cloudflare Worker and SQLite Durable Object workbench for issuing signed
-          <code>X-Attribution-Receipt</code> tokens alongside W3C <code>#:~:text=</code> fragments,
-          verifying reader click-throughs at the edge, and modeling monthly publisher sustainability
-          across extraction and metering policies.
+          When automated retrieval pipelines summarize publisher pages without returning verifiable referrals, publishers
+          absorb crawl bandwidth costs with no feedback loop. Test an edge Worker and SQLite Durable Object issuing
+          signed <code>X-Attribution-Receipt</code> tokens with <code>#:~:text=</code> links, settling verified clicks,
+          and modeling publisher sustainability.
         </p>
       </section>
 
-      <section class="why-callout" aria-label="Why this lab exists and what it is useful for">
+      <section class="why-callout" aria-label="Hypothesis and evaluation signals">
         <div class="why-callout-grid">
           <div class="why-callout-item">
-            <span class="why-label">Why this exists</span>
-            <p>Automated fetching without attribution or usage receipts drains publisher bandwidth and nudges open sites toward restrictive paywalls.</p>
+            <span class="why-label">Hypothesis</span>
+            <p>
+              Issuing signed <code>X-Attribution-Receipt</code> headers paired with <code>#:~:text=</code> deep links
+              creates verifiable referral signals for metered discovery without forcing binary crawler bans or hard
+              paywalls.
+            </p>
           </div>
           <div class="why-callout-item">
-            <span class="why-label">What it is good for</span>
-            <p>Issuing signed <code>X-Attribution-Receipt</code> headers and <code>#:~:text=</code> verifiable quote links tracked in a Durable Object ledger alongside an interactive publisher-economics model.</p>
+            <span class="why-label">Confirm signal</span>
+            <p>
+              <code>/api/quote/:docId</code> issues HMAC-SHA256 receipts that settle cleanly inside the Durable Object
+              <code>AttributionLedger</code> (<code>/api/click-receipt</code>), separating verified referred clicks from
+              replays and tampered tokens.
+            </p>
           </div>
           <div class="why-callout-item">
-            <span class="why-label">What to try first</span>
-            <p>Select the <code>hypermedia</code> document and click <strong>Issue Quoted Span</strong> (or <strong>GET /api/quote/:docId</strong>), redeem both a valid receipt via <strong>Verify Valid Click (POST 200)</strong> and a tampered receipt via <strong>Tamper &amp; Submit (401)</strong>, and adjust the <strong>3-Model Publisher Sustainability</strong> sliders.</p>
+            <span class="why-label">Falsify signal</span>
+            <p>
+              Strip-on-copy URL transformations by chat interfaces or aggregator proxies discard <code>#:~:text=</code>
+              parameters and receipt headers unless browsers propagate provenance natively.
+            </p>
           </div>
         </div>
       </section>
+
       <nav class="lab-jump-bar" aria-label="Quick section navigation">
-        <a class="jump-pill jump-pill-code" href="#developer-code">&lt;/&gt; Code &amp; Page Setup</a>
-        <a class="jump-pill jump-pill-demo" href="#live-demo">&#9654; Skip to Live Interactive Demo</a>
+        <a class="jump-pill jump-pill-demo" href="#live-demo">&#9654; Live Interactive Workbench</a>
+        <a class="jump-pill jump-pill-code" href="#developer-code">&lt;/&gt; How This Is Set Up</a>
       </nav>
-      <section id="developer-code" class="dev-blueprint" aria-label="Developer code and future of web development blueprint">
-        <div class="blueprint-header">
-          <span class="blueprint-eyebrow">Developer Code &amp; Future of Web Development</span>
-          <h2>What You Actually Write With This Pattern</h2>
-          <p class="blueprint-intro">Attaching HMAC-SHA256 <code>X-Attribution-Receipt</code> headers, <code>#:~:text=</code> deep-link fragments, and a Durable Object SQLite <code>AttributionLedger</code> to reconcile span fetches with referral clicks.</p>
-          <div class="blueprint-files" aria-label="Real implementation source files">
-            <span class="blueprint-files-label">Real source files:</span>
-            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/public/index.html" target="_blank" rel="noopener noreferrer">public/index.html</a>
-            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/src/metering.ts" target="_blank" rel="noopener noreferrer">src/metering.ts</a>
-            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/public/app.js" target="_blank" rel="noopener noreferrer">public/app.js</a>
-            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/src/worker.ts" target="_blank" rel="noopener noreferrer">src/worker.ts</a>
-          </div>
-        </div>
-        <div class="blueprint-compare">
-          <div class="blueprint-col">
-            <span class="blueprint-col-label blueprint-label-today">Today's pattern (the friction)</span>
-            <pre class="code-view blueprint-code" tabindex="0"><code>GET /articles/edge-metering HTTP/1.1
-User-Agent: AutomatedFetcher/1.0
 
-HTTP/1.1 200 OK
-Content-Type: text/html; charset=utf-8
-&lt;!-- Full document fetched; downstream summary omits span provenance.
-     Publisher sees raw egress cost with no cryptographic receipt
-     connecting transcluded answers back to referral click-throughs. --&gt;</code></pre>
-          </div>
-          <div class="blueprint-col">
-            <span class="blueprint-col-label blueprint-label-future">With this pattern (what you author)</span>
-            <pre class="code-view blueprint-code" tabindex="0"><code>GET /api/quote?docId=edge-metering&amp;spanId=s1&amp;session=demo HTTP/1.1
-
-HTTP/1.1 200 OK
-X-Attribution-Receipt: v1.eyJ2IjoxLCJqdGkiOi...sigB64
-X-Attribution-Policy: metered-transclusion; v=1
-X-Text-Fragment: https://origin.example/doc#:~:text=quoted%20span
-
-// Client cites fragmentUrl and settles verified referral clicks:
-POST /api/click-receipt { "sessionId": "demo", "receipt": "v1..." }</code></pre>
-          </div>
-        </div>
-        <details class="blueprint-details blueprint-setup" open>
-          <summary>Complete Page Setup: Real Definition, HTML Markup &amp; Wiring</summary>
-          <p class="blueprint-setup-note">Quote and verification DOM bindings in <code>public/index.html</code>, complete HMAC-SHA256 <code>QuoteReceiptPayload</code> and <code>#:~:text=</code> builder from <code>src/metering.ts</code> and <code>public/lib/economics.js</code>, client issuance/redemption in <code>public/app.js</code>, and <code>AttributionLedger</code> SQLite tables in <code>src/worker.ts</code>.</p>
-          <pre class="code-view blueprint-code" tabindex="0"><code>&lt;!-- 1. Page HTML Setup (public/index.html) --&gt;
-&lt;form id="quote-form" class="quote-form"&gt;
-  &lt;select id="doc-select"&gt;&lt;/select&gt;&lt;select id="span-select"&gt;&lt;/select&gt;
-  &lt;button type="submit" id="issue-quote-btn"&gt;GET /api/quote/:docId&lt;/button&gt;
-&lt;/form&gt;
-&lt;a id="issued-fragment-link" class="fragment-link is-empty" target="_blank" rel="noopener noreferrer"&gt;—&lt;/a&gt;
-&lt;code class="receipt-token" id="issued-receipt-token"&gt;—&lt;/code&gt;
-&lt;button type="button" id="verify-click-btn" disabled&gt;Verify Valid Click (POST 200)&lt;/button&gt;
-&lt;button type="button" id="tamper-click-btn" disabled&gt;Tamper &amp;amp; Submit (401)&lt;/button&gt;
-&lt;script type="module" src="/app.js"&gt;&lt;/script&gt;
-
-// 2. Signed Receipt Payload, #:~:text= Builder &amp; SQLite Schema (src/metering.ts + economics.js + worker.ts)
-const payload = {
-  v: 1, jti: receiptId, docId, spanHash: await hashSpanText(normalizedSpan),
-  spanChars: normalizedSpan.length, origin, sessionId, iat, exp: iat + 3600
-}; // signed as "v1." + base64url(payload) + "." + hmacSha256B64
-export function encodeTextFragmentComponent(value) {
-  return encodeURIComponent(value.trim()).replace(/-/g, "%2D");
-}
-// AttributionLedger DO SQLite tables (src/worker.ts):
-// CREATE TABLE IF NOT EXISTS ledger_meta (
-//   id INTEGER PRIMARY KEY CHECK (id = 1), session_id TEXT NOT NULL, hmac_secret TEXT NOT NULL,
-//   key_fingerprint TEXT NOT NULL, transclusion_reads INTEGER NOT NULL DEFAULT 0,
-//   click_throughs INTEGER NOT NULL DEFAULT 0, rejected_clicks INTEGER NOT NULL DEFAULT 0,
-//   duplicate_clicks INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
-// );
-// CREATE TABLE IF NOT EXISTS redeemed_receipts (receipt_id TEXT PRIMARY KEY, doc_id TEXT NOT NULL, redeemed_at INTEGER NOT NULL);
-
-// 3. Page Bootstrap &amp; Edge Durable Object Wiring (public/app.js + src/worker.ts)
-const { res, body } = await apiJson(`/api/quote/${encodeURIComponent(docId)}?session=${state.sessionId}&amp;span=${spanId}`);
-await apiJson("/api/click-receipt", {
-  method: "POST", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ sessionId: state.sessionId, receipt: state.lastReceipt })
-});
-// src/worker.ts: GET /api/quote/:docId -&gt; stub.issueQuote(...) emits X-Attribution-Receipt + X-Text-Fragment
-// POST /api/click-receipt -&gt; stub.verifyAndRecordClick(...) returns 200 (deduplicated flag) or 401</code></pre>
-        </details>
-        <details class="blueprint-details">
-          <summary>Core Plumbing Required Today (Browser + Edge / Protocol Contract)</summary>
-          <pre class="code-view blueprint-code" tabindex="0"><code>// src/metering.ts + public/lib/economics.js + src/worker.ts (AttributionLedger DO)
-const fragmentUrl = buildTextFragmentUrl(doc.url, span.text, { prefix: span.prefix });
-const receipt = await mintQuoteReceipt({ docId, spanText: span.text, origin, keySecret });
-// WebCrypto HMAC-SHA256 signs "v1." + base64url({ v: 1, jti, docId, spanHash, origin, iat, exp })
-// AttributionLedger persists counts &amp; replay state in Durable Object SQLite:
-//   INSERT INTO ledger_events (...) / INSERT INTO redeemed_receipts (receipt_id, doc_id, redeemed_at)
-const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_secret, nowSec });
-// simulatePublisherEconomics() computes breakEvenCtr across zero-click vs. metered-attribution</code></pre>
-        </details>
-        <div class="blueprint-shifts">
-          <div class="blueprint-shift-card">
-            <span class="blueprint-shift-label">What disappears</span>
-            <p>Unattributed full-page scrapes and binary allow-all vs. 403-block postures where publisher bandwidth produces zero measurable downstream click attribution.</p>
-          </div>
-          <div class="blueprint-shift-card">
-            <span class="blueprint-shift-label">What becomes explicit</span>
-            <p>Signed HMAC-SHA256 <code>X-Attribution-Receipt</code> tokens (<code>mintQuoteReceipt()</code>), W3C <code>#:~:text=</code> deep links (<code>buildTextFragmentUrl()</code>), SQLite deduplication in <code>AttributionLedger</code>, and transparent break-even curves.</p>
-          </div>
-          <div class="blueprint-shift-card">
-            <span class="blueprint-shift-label">Platform gaps remaining</span>
-            <p><code>X-Attribution-Receipt</code> and <code>X-Attribution-Policy</code> are application-layer conventions rather than standardized HTTP headers, and click reconciliation requires clients to carry receipts or fragment URLs.</p>
-          </div>
-        </div>
-      </section>
-      <div id="live-demo" class="live-demo-anchor" tabindex="-1"></div>
-
-      <section class="concept-grid" aria-label="Core architecture overview">
-        <article class="concept-card">
-          <p class="card-step">1. The Problem</p>
-          <h2>Unattributed Scraping Breaks Feedback Loops</h2>
-          <p>
-            Automated pipelines fetch full origin pages to synthesize answers while returning
-            little or no clickable telemetry. Publishers absorb origin egress and compute costs
-            without verifiable records separating extraction volume from reader visits.
-          </p>
-        </article>
-        <article class="concept-card">
-          <p class="card-step">2. The Goal</p>
-          <h2>Tie Quoted Spans to Verifiable Receipts</h2>
-          <p>
-            Pair every extracted passage with an exact <code>#:~:text=</code> Text Fragment link
-            and an origin-signed <code>X-Attribution-Receipt</code> token so publishers can track
-            transclusion reads against authenticated human click-throughs.
-          </p>
-        </article>
-        <article class="concept-card">
-          <p class="card-step">3. How It Works</p>
-          <h2>Edge SQLite Ledger + HMAC Verification</h2>
-          <p>
-            <code>GET /api/quote/:docId</code> increments <code>transclusion_reads</code> in a
-            session-scoped SQLite Durable Object and emits an HMAC-SHA256 receipt header.
-            <code>POST /api/click-receipt</code> verifies the token, deduplicates replays, logs
-            <code>click_throughs++</code>, and rejects tampering with HTTP <code>401</code>.
-          </p>
-        </article>
-      </section>
-
-      <figure class="diagram-card">
-        <div class="diagram-header">
-          <span class="section-label">Runtime Flow &amp; Verification Boundary</span>
-          <span class="diagram-note">All cryptographic state lives in session SQLite DO</span>
-        </div>
-        <svg
-          class="architecture-svg"
-          viewBox="0 0 960 210"
-          role="img"
-          aria-labelledby="arch-title arch-desc"
-        >
-          <title id="arch-title">Attribution Metering Architecture</title>
-          <desc id="arch-desc">
-            Four-stage flow: Publisher Origin issues Quoted Span with X-Attribution-Receipt header
-            and text fragment URL, client navigates via Reader Click-Through, and Edge
-            AttributionLedger SQLite Durable Object verifies signatures and reconciles read-to-click
-            counters.
-          </desc>
-          <defs>
-            <marker
-              id="arrow"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto-start-reverse"
-            >
-              <path d="M 1 1 L 9 5 L 1 9 z" fill="#1d4ed8" />
-            </marker>
-            <marker
-              id="arrow-teal"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto-start-reverse"
-            >
-              <path d="M 1 1 L 9 5 L 1 9 z" fill="#0f766e" />
-            </marker>
-          </defs>
-
-          <!-- Stage 1 -->
-          <rect x="16" y="34" width="195" height="128" rx="8" fill="#ffffff" stroke="#cfc8b8" stroke-width="1.5" />
-          <text x="32" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">STAGE 1</text>
-          <text x="32" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Publisher Origin</text>
-          <text x="32" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#1d4ed8">GET /api/quote/:docId</text>
-          <text x="32" y="124" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Selects essay &amp; span</text>
-          <text x="32" y="142" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Mints HMAC-SHA256 token</text>
-
-          <!-- Arrow 1 -> 2 -->
-          <line x1="211" y1="98" x2="253" y2="98" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)" />
-
-          <!-- Stage 2 -->
-          <rect x="259" y="34" width="218" height="128" rx="8" fill="#faf8f4" stroke="#1d4ed8" stroke-width="1.5" />
-          <text x="275" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#1d4ed8">STAGE 2 · HTTP 200</text>
-          <text x="275" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Quoted Span + Headers</text>
-          <text x="275" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#161614">X-Attribution-Receipt</text>
-          <text x="275" y="124" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e">#:~:text=start%20tokens</text>
-          <text x="275" y="144" font-family="Inter, sans-serif" font-size="12" fill="#57534e">DO: transclusion_reads++</text>
-
-          <!-- Arrow 2 -> 3 -->
-          <line x1="477" y1="98" x2="519" y2="98" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)" />
-
-          <!-- Stage 3 -->
-          <rect x="525" y="34" width="195" height="128" rx="8" fill="#ffffff" stroke="#cfc8b8" stroke-width="1.5" />
-          <text x="541" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">STAGE 3</text>
-          <text x="541" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Reader Click-Through</text>
-          <text x="541" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e">POST /api/click-receipt</text>
-          <text x="541" y="124" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Submits signed token</text>
-          <text x="541" y="142" font-family="Inter, sans-serif" font-size="12" fill="#991b1b">Tampered payload -&gt; 401</text>
-
-          <!-- Arrow 3 -> 4 -->
-          <line x1="720" y1="98" x2="758" y2="98" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)" />
-
-          <!-- Stage 4 -->
-          <rect x="764" y="24" width="180" height="148" rx="8" fill="#18181b" stroke="#161614" stroke-width="1.5" />
-          <text x="778" y="48" font-family="JetBrains Mono, monospace" font-size="11" fill="#a1a1aa">STAGE 4 · SQLITE DO</text>
-          <text x="778" y="70" font-family="Newsreader, serif" font-size="17" font-weight="600" fill="#f4f4f5">AttributionLedger</text>
-          <text x="778" y="96" font-family="JetBrains Mono, monospace" font-size="11" fill="#93c5fd">ledger_meta (HMAC key)</text>
-          <text x="778" y="116" font-family="JetBrains Mono, monospace" font-size="11" fill="#86efac">transclusion_reads</text>
-          <text x="778" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#86efac">click_throughs</text>
-          <text x="778" y="156" font-family="JetBrains Mono, monospace" font-size="11" fill="#fca5a5">redeemed_receipts / 401</text>
-
-          <!-- Bottom audit caption inside diagram -->
-          <text x="16" y="192" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">
-            Trust boundary: session HMAC secret remains isolated inside AttributionLedger SQLite storage; clients receive compact v1.&lt;payload&gt;.&lt;hmac&gt; receipts only.
-          </text>
-        </svg>
-        <figcaption class="diagram-caption">
-          Every quote issuance and click verification writes atomically to the session's SQLite
-          Durable Object (`AttributionLedger`), producing an auditable read-to-click ratio.
-        </figcaption>
-      </figure>
-
-      <section class="try-strip" aria-labelledby="try-heading">
+      <section id="live-demo" class="try-strip live-demo-anchor" aria-labelledby="try-heading" tabindex="-1">
         <div class="section-head">
-          <h2 id="try-heading">3 Things To Try</h2>
-          <p class="section-sub">Execute the full attribution cycle directly against the edge Worker.</p>
+          <h2 id="try-heading">Quick Experiments</h2>
+          <p class="section-sub">Execute the attribution cycle directly against the edge Worker and SQLite Durable Object.</p>
         </div>
         <div class="try-grid">
           <article class="try-card">
-            <span class="try-num">01</span>
+            <span class="try-num">01 &middot; Mint</span>
             <h3>Request Quoted Span</h3>
             <p>
-              Fetch <code>GET /api/quote/:docId</code> to mint an <code>X-Attribution-Receipt</code>
-              header and <code>#:~:text=</code> link while incrementing <code>transclusion_reads</code>.
+              Call <code>GET /api/quote/:docId</code> to mint an <code>X-Attribution-Receipt</code> header and
+              <code>#:~:text=</code> link while incrementing <code>transclusion_reads</code>.
             </p>
             <button type="button" class="btn btn-primary" id="try-quote-btn">
               Issue Quoted Span
@@ -352,29 +117,31 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
           </article>
 
           <article class="try-card">
-            <span class="try-num">02</span>
-            <h3>Simulate Click vs. Tampering</h3>
+            <span class="try-num">02 &middot; Confirm vs. Falsify</span>
+            <h3>Click, Tamper, or Strip-on-Copy</h3>
             <p>
-              Verify the issued receipt via <code>POST /api/click-receipt</code> (HTTP
-              <code>200</code>, <code>click_throughs++</code>) or mutate a token byte to trigger
-              HTTP <code>401</code>.
+              Settle a valid receipt (HTTP <code>200</code>), mutate a signature byte (HTTP <code>401</code>), or
+              simulate an aggregator stripping fragments and receipts on copy (HTTP <code>400</code>).
             </p>
             <div class="btn-row">
               <button type="button" class="btn btn-teal" id="try-verify-btn">
                 Verify Click (200)
               </button>
               <button type="button" class="btn btn-danger" id="try-tamper-btn">
-                Tamper Receipt (401)
+                Tamper (401)
+              </button>
+              <button type="button" class="btn btn-secondary" id="try-strip-btn">
+                Strip-on-Copy (400)
               </button>
             </div>
           </article>
 
           <article class="try-card">
-            <span class="try-num">03</span>
-            <h3>Tune Publisher Economics</h3>
+            <span class="try-num">03 &middot; Economics</span>
+            <h3>Compare Sustainability Curves</h3>
             <p>
-              Compare monthly net sustainability across Zero-Click Scraping, Hard Paywall, and
-              Metered Attribution under low vs. healthy click-through rates.
+              Compare monthly net economics across Zero-Click Scraping, Hard Paywall, and Metered Attribution below and
+              above break-even CTR.
             </p>
             <div class="btn-row">
               <button type="button" class="btn btn-secondary" id="preset-collapse-btn">
@@ -389,7 +156,6 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
       </section>
 
       <section class="workbench-grid" aria-label="Interactive attribution and economics workbench">
-        <!-- Left column: Protocol & Durable Object Ledger -->
         <section class="panel" aria-labelledby="protocol-heading">
           <div class="panel-header">
             <div>
@@ -420,7 +186,6 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
             </ul>
           </div>
 
-          <!-- Session Controls -->
           <div class="session-bar">
             <div class="field-inline">
               <label for="session-id-input">Ledger Session</label>
@@ -446,7 +211,6 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
             </div>
           </div>
 
-          <!-- Live DO Counters -->
           <div class="metrics-strip" aria-label="Durable Object ledger counters">
             <div class="metric-tile">
               <span class="metric-label">Transclusion Reads</span>
@@ -461,7 +225,7 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
               <span class="metric-value" id="stat-ctr">0.0%</span>
             </div>
             <div class="metric-tile">
-              <span class="metric-label">Rejected (401) / Dup</span>
+              <span class="metric-label">Rejected / Dup</span>
               <span class="metric-value danger-text" id="stat-rejected">0 / 0</span>
             </div>
           </div>
@@ -469,7 +233,6 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
             Session DO Key Fingerprint: <code id="stat-fingerprint">uninitialized</code>
           </p>
 
-          <!-- Quote Selector Form -->
           <form id="quote-form" class="quote-form">
             <div class="form-row">
               <div class="field">
@@ -489,7 +252,6 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
             </div>
           </form>
 
-          <!-- Issued Receipt Card -->
           <div class="citation-card" aria-live="polite">
             <div class="citation-head">
               <span class="section-label">Issued Citation &amp; Signed Receipt</span>
@@ -525,7 +287,7 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
 
             <div class="verify-actions">
               <button type="button" class="btn btn-teal" id="verify-click-btn" disabled>
-                Verify Valid Click (POST 200)
+                Verify Valid Click (200)
               </button>
               <button type="button" class="btn btn-secondary" id="dedupe-click-btn" disabled>
                 Replay Duplicate
@@ -533,11 +295,13 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
               <button type="button" class="btn btn-danger" id="tamper-click-btn" disabled>
                 Tamper &amp; Submit (401)
               </button>
+              <button type="button" class="btn btn-secondary" id="strip-copy-btn" disabled>
+                Simulate Strip-on-Copy (400)
+              </button>
             </div>
           </div>
         </section>
 
-        <!-- Right column: Publisher Economics Simulator -->
         <section class="panel" aria-labelledby="econ-heading">
           <div class="panel-header">
             <div>
@@ -639,12 +403,11 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
         </section>
       </section>
 
-      <!-- Dark HTTP Wire & Durable Object Inspector -->
       <section class="wire-section" aria-labelledby="inspector-heading">
         <div class="section-head">
           <h2 id="inspector-heading">HTTP Receipt &amp; Durable Object Inspector</h2>
           <p class="section-sub">
-            Live HTTP status, response headers, SQLite ledger rows, and decoded signature trace.
+            Live HTTP status, response headers, SQLite ledger rows, and decoded HMAC signature trace.
           </p>
         </div>
 
@@ -662,11 +425,11 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
               <div class="wire-columns">
                 <div>
                   <p class="wire-pane-title">Response Headers</p>
-                  <pre class="code-view" id="wire-headers-pre">Waiting for request...</pre>
+                  <pre class="code-view" tabindex="0"><code id="wire-headers-pre">Waiting for request...</code></pre>
                 </div>
                 <div>
                   <p class="wire-pane-title">Response JSON Payload</p>
-                  <pre class="code-view" id="wire-body-pre">Waiting for request...</pre>
+                  <pre class="code-view" tabindex="0"><code id="wire-body-pre">Waiting for request...</code></pre>
                 </div>
               </div>
             </div>
@@ -678,7 +441,7 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
               <span class="wire-summary-meta" id="ledger-events-count">0 events</span>
             </summary>
             <div class="wire-body">
-              <pre class="code-view" id="wire-ledger-pre">No ledger events recorded for this session yet.</pre>
+              <pre class="code-view" tabindex="0"><code id="wire-ledger-pre">No ledger events recorded for this session yet.</code></pre>
             </div>
           </details>
 
@@ -688,13 +451,191 @@ const verification = await verifyQuoteReceipt({ receipt, keySecret: meta.hmac_se
               <span class="wire-summary-meta" id="trace-summary-meta">HMAC-SHA256</span>
             </summary>
             <div class="wire-body">
-              <pre class="code-view" id="wire-trace-pre">Issue or verify a quote receipt to inspect decoded Base64URL fields.</pre>
+              <pre class="code-view" tabindex="0"><code id="wire-trace-pre">Issue or verify a quote receipt to inspect decoded Base64URL fields.</code></pre>
             </div>
           </details>
         </div>
       </section>
-    </main>
 
-    <script type="module" src="/app.js"></script>
+      <figure class="diagram-card">
+        <div class="diagram-header">
+          <span class="section-label">Runtime Flow &amp; Verification Boundary</span>
+          <span class="diagram-note">Session HMAC secret lives inside SQLite Durable Object storage</span>
+        </div>
+        <svg
+          class="architecture-svg"
+          viewBox="0 0 960 210"
+          role="img"
+          aria-labelledby="arch-title arch-desc"
+        >
+          <title id="arch-title">Attribution Metering Architecture</title>
+          <desc id="arch-desc">
+            Four-stage flow: Publisher Origin issues Quoted Span with X-Attribution-Receipt header
+            and text fragment URL, client navigates via Reader Click-Through, and Edge
+            AttributionLedger SQLite Durable Object verifies signatures and reconciles read-to-click
+            counters.
+          </desc>
+          <defs>
+            <marker
+              id="arrow"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1 1 L 9 5 L 1 9 z" fill="#1d4ed8" />
+            </marker>
+            <marker
+              id="arrow-teal"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1 1 L 9 5 L 1 9 z" fill="#0f766e" />
+            </marker>
+          </defs>
+
+          <rect x="16" y="34" width="195" height="128" rx="8" fill="#ffffff" stroke="#cfc8b8" stroke-width="1.5" />
+          <text x="32" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">STAGE 1</text>
+          <text x="32" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Publisher Origin</text>
+          <text x="32" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#1d4ed8">GET /api/quote/:docId</text>
+          <text x="32" y="124" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Selects essay &amp; span</text>
+          <text x="32" y="142" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Mints HMAC-SHA256 token</text>
+
+          <line x1="211" y1="98" x2="253" y2="98" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)" />
+
+          <rect x="259" y="34" width="218" height="128" rx="8" fill="#faf8f4" stroke="#1d4ed8" stroke-width="1.5" />
+          <text x="275" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#1d4ed8">STAGE 2 &middot; HTTP 200</text>
+          <text x="275" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Quoted Span + Headers</text>
+          <text x="275" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#161614">X-Attribution-Receipt</text>
+          <text x="275" y="124" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e">#:~:text=start%20tokens</text>
+          <text x="275" y="144" font-family="Inter, sans-serif" font-size="12" fill="#57534e">DO: transclusion_reads++</text>
+
+          <line x1="477" y1="98" x2="519" y2="98" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)" />
+
+          <rect x="525" y="34" width="195" height="128" rx="8" fill="#ffffff" stroke="#cfc8b8" stroke-width="1.5" />
+          <text x="541" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">STAGE 3</text>
+          <text x="541" y="80" font-family="Newsreader, serif" font-size="18" font-weight="600" fill="#161614">Reader Click-Through</text>
+          <text x="541" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e">POST /api/click-receipt</text>
+          <text x="541" y="124" font-family="Inter, sans-serif" font-size="12" fill="#57534e">Submits signed token</text>
+          <text x="541" y="142" font-family="Inter, sans-serif" font-size="12" fill="#991b1b">Tampered / stripped -&gt; 401/400</text>
+
+          <line x1="720" y1="98" x2="758" y2="98" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)" />
+
+          <rect x="764" y="24" width="180" height="148" rx="8" fill="#18181b" stroke="#161614" stroke-width="1.5" />
+          <text x="778" y="48" font-family="JetBrains Mono, monospace" font-size="11" fill="#a1a1aa">STAGE 4 &middot; SQLITE DO</text>
+          <text x="778" y="70" font-family="Newsreader, serif" font-size="17" font-weight="600" fill="#f4f4f5">AttributionLedger</text>
+          <text x="778" y="96" font-family="JetBrains Mono, monospace" font-size="11" fill="#93c5fd">ledger_meta (HMAC key)</text>
+          <text x="778" y="116" font-family="JetBrains Mono, monospace" font-size="11" fill="#86efac">transclusion_reads</text>
+          <text x="778" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#86efac">click_throughs</text>
+          <text x="778" y="156" font-family="JetBrains Mono, monospace" font-size="11" fill="#fca5a5">redeemed_receipts / 401</text>
+
+          <text x="16" y="192" font-family="JetBrains Mono, monospace" font-size="11" fill="#57534e">
+            Trust boundary: session HMAC secret remains isolated inside AttributionLedger SQLite storage; clients receive compact v1.&lt;payload&gt;.&lt;hmac&gt; receipts only.
+          </text>
+        </svg>
+        <figcaption class="diagram-caption">
+          Every quote issuance and click verification writes atomically to the session's SQLite
+          Durable Object (<code>AttributionLedger</code>), producing an auditable read-to-click ratio.
+        </figcaption>
+      </figure>
+
+      <section id="developer-code" class="dev-blueprint" aria-label="How this lab is set up">
+        <div class="blueprint-header">
+          <span class="blueprint-eyebrow">How This Is Set Up</span>
+          <h2>Implementation &amp; Metering Contract</h2>
+          <p class="blueprint-intro">
+            Attaches HMAC-SHA256 <code>X-Attribution-Receipt</code> headers, W3C <code>#:~:text=</code> deep-link
+            fragments, and a Durable Object SQLite <code>AttributionLedger</code> to reconcile span fetches with
+            verified referral clicks.
+          </p>
+          <div class="blueprint-files" aria-label="Implementation source files">
+            <span class="blueprint-files-label">Source files:</span>
+            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/src/metering.ts" target="_blank" rel="noopener noreferrer">src/metering.ts</a>
+            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/src/worker.ts" target="_blank" rel="noopener noreferrer">src/worker.ts</a>
+            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/public/lib/economics.js" target="_blank" rel="noopener noreferrer">public/lib/economics.js</a>
+            <a class="blueprint-file-link" href="https://github.com/PaulKinlan/attribution-metering-lab/blob/main/public/app.js" target="_blank" rel="noopener noreferrer">public/app.js</a>
+          </div>
+        </div>
+
+        <div class="blueprint-compare">
+          <div class="blueprint-col">
+            <span class="blueprint-col-label blueprint-label-today">Without attribution receipts</span>
+            <pre class="code-view blueprint-code" tabindex="0"><code data-lang="wire">GET /hypermedia/ HTTP/1.1
+User-Agent: AutomatedFetcher/1.0
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+&lt;!-- Full document fetched; downstream summary omits span provenance.
+     Publisher pays egress cost with no cryptographic receipt
+     connecting transcluded passages back to referral clicks. --&gt;</code></pre>
+          </div>
+          <div class="blueprint-col">
+            <span class="blueprint-col-label blueprint-label-future">With signed receipts &amp; #:~:text=</span>
+            <pre class="code-view blueprint-code" tabindex="0"><code data-lang="wire">GET /api/quote/hypermedia?session=demo&amp;span=span-1 HTTP/1.1
+
+HTTP/1.1 200 OK
+X-Attribution-Receipt: v1.eyJ2IjoxLCJqdGkiOi...sigB64
+X-Attribution-Policy: metered-transclusion; v=1
+X-Text-Fragment: https://aifoc.us/hypermedia/#:~:text=Hypermedia%20responses...
+
+// Client cites fragmentUrl and settles verified referral clicks:
+POST /api/click-receipt { "sessionId": "demo", "receipt": "v1..." }</code></pre>
+          </div>
+        </div>
+
+        <details class="blueprint-details blueprint-setup" open>
+          <summary>Complete Receipt Minting, SQLite Schema &amp; Settlement Wiring (src/metering.ts + src/worker.ts + public/app.js)</summary>
+          <p class="blueprint-setup-note">
+            Matches the live endpoints in <code>src/worker.ts</code>, HMAC-SHA256 signing/verification in
+            <code>src/metering.ts</code>, and fragment encoding in <code>public/lib/economics.js</code>.
+          </p>
+          <pre class="code-view blueprint-code" tabindex="0"><code data-lang="js">// 1. Mint HMAC-SHA256 Receipt &amp; Encode #:~:text= Fragment (src/metering.ts + public/lib/economics.js)
+const fragmentUrl = buildTextFragmentUrl(doc.url, selectedSpan.text, {
+  prefix: selectedSpan.prefix,
+  suffix: selectedSpan.suffix,
+});
+const receipt = await mintQuoteReceipt({
+  docId: doc.id,
+  spanText: selectedSpan.text,
+  origin: url.origin,
+  issuedAt: nowSec,
+  sessionId: meta.session_id,
+  keySecret: meta.hmac_secret,
+}); // Format: "v1." + base64url(payload) + "." + hmacSha256B64
+
+// 2. Durable Object SQLite Ledger Settlement (src/worker.ts -&gt; AttributionLedger)
+// GET /api/quote/:docId?session=...&amp;span=... -&gt; increments transclusion_reads, emits X-Attribution-Receipt
+// POST /api/click-receipt { sessionId, receipt } -&gt; verifies HMAC, checks redeemed_receipts for replays:
+const verification = await verifyQuoteReceipt({
+  receipt: params.receipt,
+  keySecret: meta.hmac_secret,
+  nowSec,
+});
+// Valid first click -&gt; 200 (click_throughs++), replay -&gt; 200 (deduplicated: true),
+// tampered signature -&gt; 401 (rejected_clicks++), strip-on-copy loss -&gt; 400.</code></pre>
+        </details>
+
+        <div class="blueprint-shifts">
+          <div class="blueprint-shift-card">
+            <span class="blueprint-shift-label">What disappears</span>
+            <p>Unattributed full-page scraping and binary allow-all vs. 403-block postures with zero verifiable referral feedback.</p>
+          </div>
+          <div class="blueprint-shift-card">
+            <span class="blueprint-shift-label">What becomes explicit</span>
+            <p>Signed HMAC-SHA256 <code>X-Attribution-Receipt</code> headers, W3C <code>#:~:text=</code> deep links, replay deduplication in SQLite, and break-even CTR curves.</p>
+          </div>
+          <div class="blueprint-shift-card">
+            <span class="blueprint-shift-label">Platform constraints</span>
+            <p>Chat interfaces and aggregator proxies frequently strip URL fragments and custom headers on copy; durable attribution needs native browser provenance propagation.</p>
+          </div>
+        </div>
+      </section>
+    </main>
   </body>
 </html>

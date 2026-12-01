@@ -1,4 +1,5 @@
 import { PUBLISHER_DOCS, simulatePublisherEconomics } from "/lib/economics.js";
+import { highlightElement } from "/lib/syntax-highlight.js";
 
 const DEFAULT_ECON = {
   monthlyQueries: 1_000_000,
@@ -11,6 +12,8 @@ const DEFAULT_ECON = {
 const state = {
   docs: [...PUBLISHER_DOCS],
   sessionId: "",
+  lastDocId: "",
+  lastCanonicalUrl: "",
   lastReceipt: "",
   lastFragmentUrl: "",
   lastPayload: null,
@@ -149,17 +152,22 @@ function renderWireExchange({ method, path, status, headers, body }) {
       headerLines.push(`${name}: ${val}`);
     }
   }
-  el("wire-headers-pre").textContent =
+  const headersText =
     headerLines.length > 0 ? headerLines.join("\n") : "(no inspected headers returned)";
-
-  el("wire-body-pre").textContent = JSON.stringify(body, null, 2);
+  highlightElement(el("wire-headers-pre"), headersText, "wire");
+  highlightElement(el("wire-body-pre"), JSON.stringify(body, null, 2), "json");
 }
 
 function renderReceiptTrace(receipt, verificationMeta = null) {
   if (!receipt) {
-    el("wire-trace-pre").textContent =
-      "Issue or verify a quote receipt to inspect decoded Base64URL fields.";
-    el("trace-summary-meta").textContent = "HMAC-SHA256";
+    highlightElement(
+      el("wire-trace-pre"),
+      verificationMeta
+        ? JSON.stringify({ receipt: null, edgeVerification: verificationMeta }, null, 2)
+        : "Issue or verify a quote receipt to inspect decoded Base64URL fields.",
+      verificationMeta ? "json" : "plain"
+    );
+    el("trace-summary-meta").textContent = verificationMeta?.reason || "HMAC-SHA256";
     return;
   }
 
@@ -181,7 +189,7 @@ function renderReceiptTrace(receipt, verificationMeta = null) {
   el("trace-summary-meta").textContent = decoded?.jti
     ? `jti:${decoded.jti}`
     : "HMAC-SHA256";
-  el("wire-trace-pre").textContent = JSON.stringify(trace, null, 2);
+  highlightElement(el("wire-trace-pre"), JSON.stringify(trace, null, 2), "json");
 }
 
 function renderLedgerSnapshot(snapshot) {
@@ -201,8 +209,11 @@ function renderLedgerSnapshot(snapshot) {
   el("ledger-events-count").textContent = `${events.length} event${events.length === 1 ? "" : "s"}`;
 
   if (events.length === 0) {
-    el("wire-ledger-pre").textContent =
-      `Session "${snapshot.sessionId}" initialized (${snapshot.keyFingerprint}).\nNo quote or click events recorded yet.`;
+    highlightElement(
+      el("wire-ledger-pre"),
+      `Session "${snapshot.sessionId}" initialized (${snapshot.keyFingerprint}).\nNo quote or click events recorded yet.`,
+      "plain"
+    );
     return;
   }
 
@@ -211,7 +222,7 @@ function renderLedgerSnapshot(snapshot) {
     const jti = ev.receiptId ? ` jti=${ev.receiptId}` : "";
     return `#${ev.id} [${ts}] HTTP ${ev.statusCode} ${ev.eventType} doc=${ev.docId}${jti} — ${ev.detail}`;
   });
-  el("wire-ledger-pre").textContent = lines.join("\n");
+  highlightElement(el("wire-ledger-pre"), lines.join("\n"), "wire");
 }
 
 function updateCitationButtons() {
@@ -219,10 +230,13 @@ function updateCitationButtons() {
   el("verify-click-btn").disabled = !hasReceipt;
   el("dedupe-click-btn").disabled = !hasReceipt;
   el("tamper-click-btn").disabled = !hasReceipt;
+  el("strip-copy-btn").disabled = !hasReceipt;
   el("copy-fragment-btn").disabled = !state.lastFragmentUrl;
 }
 
 function renderIssuedCitation(data) {
+  state.lastDocId = data.docId || "";
+  state.lastCanonicalUrl = data.canonicalUrl || "";
   state.lastReceipt = data.receipt || "";
   state.lastFragmentUrl = data.fragmentUrl || "";
   state.lastPayload = data.payload || null;
@@ -255,6 +269,8 @@ function renderIssuedCitation(data) {
 }
 
 function clearIssuedCitation() {
+  state.lastDocId = "";
+  state.lastCanonicalUrl = "";
   state.lastReceipt = "";
   state.lastFragmentUrl = "";
   state.lastPayload = null;
@@ -374,6 +390,40 @@ async function submitClickReceipt(receiptToSend, modeLabel) {
   } else {
     setActionStatus(`401 Rejected (${body.reason || "invalid"})`, "danger");
   }
+}
+
+async function simulateStripOnCopy() {
+  if (!state.lastReceipt) {
+    const ok = await issueQuote();
+    if (!ok) return;
+  }
+  setActionStatus("Simulating strip-on-copy...", "warn");
+  const strippedUrl = state.lastCanonicalUrl || state.lastFragmentUrl.split("#")[0];
+
+  const { res, body } = await apiJson("/api/click-receipt", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId: state.sessionId,
+      receipt: "",
+      strippedFragment: true,
+      docId: state.lastDocId,
+      strippedUrl
+    })
+  });
+
+  if (body.ledger) {
+    renderLedgerSnapshot(body.ledger);
+  }
+
+  renderReceiptTrace("", {
+    httpStatus: res.status,
+    verified: false,
+    reason: body.reason ?? "receipt_and_fragment_stripped",
+    originalFragmentUrl: state.lastFragmentUrl,
+    strippedUrl
+  });
+  setActionStatus("400 Unattributed (Strip-on-Copy)", "danger");
 }
 
 async function resetCurrentLedger() {
@@ -501,7 +551,14 @@ function installPopoverFallbackIfNeeded() {
   });
 }
 
+function highlightStaticCodeBlocks() {
+  document.querySelectorAll("pre.blueprint-code code").forEach((codeEl) => {
+    highlightElement(codeEl);
+  });
+}
+
 async function init() {
+  highlightStaticCodeBlocks();
   installPopoverFallbackIfNeeded();
   state.sessionId = resolveInitialSessionId();
   el("session-id-input").value = state.sessionId;
@@ -538,6 +595,10 @@ async function init() {
     await submitClickReceipt(mutateReceiptForTamperTest(state.lastReceipt), "tampered");
   });
 
+  el("try-strip-btn").addEventListener("click", () => {
+    void simulateStripOnCopy();
+  });
+
   el("verify-click-btn").addEventListener("click", () => {
     void submitClickReceipt(state.lastReceipt, "valid");
   });
@@ -548,6 +609,10 @@ async function init() {
 
   el("tamper-click-btn").addEventListener("click", () => {
     void submitClickReceipt(mutateReceiptForTamperTest(state.lastReceipt), "tampered");
+  });
+
+  el("strip-copy-btn").addEventListener("click", () => {
+    void simulateStripOnCopy();
   });
 
   el("copy-fragment-btn").addEventListener("click", async () => {
