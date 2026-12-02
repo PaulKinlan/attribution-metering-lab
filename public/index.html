@@ -74,38 +74,41 @@
         <p class="eyebrow">Edge Attribution &amp; Hypermedia Metering Lab</p>
         <h1>Attribution &amp; Metering Protocol Lab</h1>
         <p class="lead">
-          When automated retrieval pipelines summarize publisher pages without returning verifiable referrals, publishers
-          absorb crawl bandwidth costs with no feedback loop. Test an edge Worker and SQLite Durable Object issuing
-          signed <code>X-Attribution-Receipt</code> tokens over verbatim <code>aifoc.us</code> passages, settling clicks
-          through real <code>/articles/:docId</code> navigation and <code>navigator.sendBeacon</code>, measuring silent
-          strip-on-copy dark traffic, and modeling publisher sustainability with explicit assumptions.
+          When AI answer engines summarize an article without returning measurable referrals, publishers absorb crawl
+          bandwidth costs with no feedback loop—pushing sites toward hard paywalls or blanket bot blocks. This lab tests
+          a middle path: signed <code>X-Attribution-Receipt</code> tokens paired with
+          <a href="https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments" target="_blank" rel="noopener noreferrer"><code>#:~:text=</code> Text Fragments</a>
+          and <a href="https://developer.mozilla.org/en-US/docs/Web/API/Navigator/sendBeacon" target="_blank" rel="noopener noreferrer"><code>navigator.sendBeacon()</code></a>
+          click settlement inside a SQLite Durable Object, compared directly against dark-traffic copy-paste loss.
         </p>
       </section>
 
-      <section class="why-callout" aria-label="Hypothesis and evaluation signals">
+      <section class="why-callout" aria-label="Why this matters, what it opens up, and how the tests work">
         <div class="why-callout-grid">
           <div class="why-callout-item">
-            <span class="why-label">Hypothesis</span>
+            <span class="why-label">Why this matters</span>
             <p>
-              Pairing signed <code>X-Attribution-Receipt</code> tokens with verbatim <code>#:~:text=</code> deep links
-              and destination-page <code>navigator.sendBeacon</code> settlement produces auditable read-to-click ratios
-              without forcing binary crawler bans or hard paywalls.
+              Publishers need verifiable proof that quoted passages actually send readers back. Without a signed
+              attribution trail, legitimate citations look indistinguishable from unattributed scraping—or vanish into
+              dark traffic whenever links are copied and stripped.
             </p>
           </div>
           <div class="why-callout-item">
-            <span class="why-label">Confirm signal</span>
+            <span class="why-label">What this opens up</span>
             <p>
-              Clicking an attributed citation card navigates <code>/articles/:docId?receipt=...#:~:text=...</code>,
-              highlights the cited passage, and settles a single verified click in SQLite (<code>200</code>) while
-              rejecting tampered tokens (<code>401</code>) and replays (<code>409</code>).
+              Honest crawler attribution vs. dark-traffic measurement: sites can issue single-use
+              <a href="https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign" target="_blank" rel="noopener noreferrer">HMAC-SHA256</a>
+              quote receipts, count real click-throughs, reject tampered or replayed receipts, and model when metered
+              open publishing beats hard paywalls.
             </p>
           </div>
           <div class="why-callout-item">
-            <span class="why-label">Falsify signal</span>
+            <span class="why-label">How the tests work</span>
             <p>
-              Sanitized copy/paste or Markdown rewriters strip <code>?receipt=</code> and <code>#:~:text=</code>,
-              landing readers on bare <code>/articles/:docId</code> as silent unattributed organic visits
-              (<code>unattributed_visits++</code>) that erode metered sustainability relative to paywalls.
+              Mint a signed quote from a verbatim <code>aifoc.us</code> passage, click the attributed link in Pane 1 to
+              watch Pane 2 highlight the text and fire <code>sendBeacon</code> (<code>200</code>), then test a stripped
+              copy-paste link (dark traffic), a tampered token (<code>401</code>), a replay (<code>409</code>), and the
+              publisher economics sliders.
             </p>
           </div>
         </div>
@@ -118,16 +121,16 @@
 
       <section id="live-demo" class="try-strip live-demo-anchor" aria-labelledby="try-heading" tabindex="-1">
         <div class="section-head">
-          <h2 id="try-heading">Quick Experiments</h2>
-          <p class="section-sub">Execute the full link-transport, beacon settlement, and dark-traffic cycle against the live SQLite Durable Object.</p>
+          <h2 id="try-heading">3 Live Tests to Try</h2>
+          <p class="section-sub">Run the full cycle from issuing a signed quote to settling a click or losing attribution to dark traffic.</p>
         </div>
         <div class="try-grid">
           <article class="try-card">
-            <span class="try-num">01 &middot; Mint</span>
-            <h3>Issue Verbatim Quoted Span</h3>
+            <span class="try-num">01 &middot; Mint Receipt</span>
+            <h3>Issue a Signed Quote Link</h3>
             <p>
-              Call <code>GET /api/quote/:docId</code> to mint an <code>X-Attribution-Receipt</code> token and
-              verbatim <code>#:~:text=</code> link while incrementing <code>transclusion_reads</code>.
+              Fetch a verbatim <code>aifoc.us</code> paragraph with a signed <code>X-Attribution-Receipt</code> token
+              and deep link while logging one transclusion read in SQLite.
             </p>
             <button type="button" class="btn btn-primary" id="try-quote-btn">
               Issue Quoted Span
@@ -135,18 +138,18 @@
           </article>
 
           <article class="try-card">
-            <span class="try-num">02 &middot; Transport vs. Dark Traffic</span>
-            <h3>Navigate Preview, Strip, or Tamper</h3>
+            <span class="try-num">02 &middot; Click vs. Dark Traffic</span>
+            <h3>Compare Attributed Clicks, Stripped Links &amp; Attacks</h3>
             <p>
-              Navigate Pane 2 via the real attributed link (<code>sendBeacon 200</code>), open a sanitized stripped URL
-              (<code>unattributed_visits++</code>), or test HMAC <code>401</code> and replay <code>409</code> gates.
+              Load the article with its receipt intact (<code>200</code>), strip the URL like a Markdown copy-paste
+              (dark traffic), tamper with the token (<code>401</code>), or replay it twice (<code>409</code>).
             </p>
             <div class="btn-row">
               <button type="button" class="btn btn-teal" id="try-direct-nav-btn">
-                Attributed Nav (200)
+                Attributed Click (200)
               </button>
               <button type="button" class="btn btn-secondary" id="try-strip-nav-btn">
-                Sanitized Copy (Dark)
+                Stripped Copy (Dark)
               </button>
               <button type="button" class="btn btn-danger" id="try-tamper-btn">
                 Tamper (401)
@@ -158,11 +161,11 @@
           </article>
 
           <article class="try-card">
-            <span class="try-num">03 &middot; Economics</span>
-            <h3>Stress-Test Paywall vs. Metered</h3>
+            <span class="try-num">03 &middot; Publisher Economics</span>
+            <h3>Compare Paywalls vs. Metered Referrals</h3>
             <p>
-              Compare net monthly economics when high strip-on-copy loss favors paywalls vs. low attribution loss with
-              healthy referral CTR.
+              Switch between high strip-on-copy loss (where paywalls win) and low attribution loss with steady click-throughs
+              (where open metered access wins).
             </p>
             <div class="btn-row">
               <button type="button" class="btn btn-secondary" id="preset-collapse-btn">
@@ -179,8 +182,8 @@
       <section id="referral-bench" class="panel transport-panel" aria-labelledby="transport-heading">
         <div class="panel-header">
           <div>
-            <p class="section-label">2-Pane Real Link Transport</p>
-            <h2 id="transport-heading">Answer Engine Citation Card &rarr; Publisher Origin Preview</h2>
+            <p class="section-label">2-Pane Link &amp; Beacon Test</p>
+            <h2 id="transport-heading">Citation Card &rarr; Publisher Article Preview</h2>
           </div>
           <span class="status-pill" id="action-status" role="status">Ready</span>
         </div>
@@ -777,6 +780,22 @@ const receipt = await mintQuoteReceipt({
           </div>
         </div>
       </section>
+
+      <details class="glossary-panel">
+        <summary>Key terms &amp; further reading</summary>
+        <dl class="glossary-list">
+          <dt><a href="https://developer.mozilla.org/en-US/docs/Web/API/Navigator/sendBeacon" target="_blank" rel="noopener noreferrer"><code>navigator.sendBeacon()</code> &#8599;</a></dt>
+          <dd>A browser API that sends a small background POST request to the publisher's server without blocking page load or navigation.</dd>
+          <dt><a href="https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments" target="_blank" rel="noopener noreferrer">URL Text Fragments (<code>#:~:text=</code>) &#8599;</a></dt>
+          <dd>A standard URL fragment that scrolls straight to and highlights the exact quoted passage on the publisher's page.</dd>
+          <dt><a href="https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign" target="_blank" rel="noopener noreferrer">HMAC-SHA256 Receipts &#8599;</a></dt>
+          <dd>A keyed hash attached to a quote token so the origin server can verify the receipt was genuinely minted and never modified.</dd>
+          <dt><a href="https://developers.cloudflare.com/durable-objects/" target="_blank" rel="noopener noreferrer">Cloudflare Durable Object (SQLite) &#8599;</a></dt>
+          <dd>A single-writer stateful edge database that deduplicates single-use receipt IDs (<code>jti</code>) and logs clicks atomically.</dd>
+          <dt><a href="https://aifoc.us/a-link-is-all-you-need/" target="_blank" rel="noopener noreferrer">Dark Traffic &amp; Strip-on-Copy &#8599;</a></dt>
+          <dd>Reader visits that arrive without referral parameters after copy-paste tools or Markdown formatters strip tracking queries and fragments.</dd>
+        </dl>
+      </details>
     </main>
   </body>
 </html>

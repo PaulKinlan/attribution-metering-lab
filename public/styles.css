@@ -495,8 +495,8 @@
     display: block;
     font-size: 11.5px;
     line-height: 1.4;
-    word-break: break-all;
-    overflow-wrap: anywhere;
+    word-break: normal;
+    overflow-wrap: break-word;
     color: var(--ink-muted);
     padding: 0.35rem 0.5rem;
   }
@@ -521,6 +521,9 @@
     background-color: var(--surface);
     border: 1px solid var(--hairline-strong);
     color: var(--ink-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    overflow-wrap: normal;
   }
 
   .preview-mode-badge.is-ok {
@@ -562,8 +565,8 @@
     padding: 0;
     font-size: 11.5px;
     color: var(--ink);
-    word-break: break-all;
-    overflow-wrap: anywhere;
+    word-break: normal;
+    overflow-wrap: break-word;
   }
 
   .preview-iframe {
@@ -893,8 +896,8 @@
   .fragment-link {
     font-family: var(--font-mono);
     font-size: 12px;
-    word-break: break-all;
-    overflow-wrap: anywhere;
+    word-break: normal;
+    overflow-wrap: break-word;
     flex: 1 1 12rem;
     min-width: 0;
   }
@@ -907,8 +910,8 @@
 
   .receipt-token {
     display: block;
-    word-break: break-all;
-    overflow-wrap: anywhere;
+    word-break: normal;
+    overflow-wrap: break-word;
     font-size: 11.5px;
     line-height: 1.45;
     padding: 0.55rem 0.7rem;
@@ -1217,7 +1220,8 @@
     overflow-x: auto;
     max-block-size: 320px;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   pre.code-view code {
@@ -1363,7 +1367,8 @@
     font-size: 0.9rem;
     line-height: 1.3;
     color: var(--ink);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .arch-node-broker .arch-node-title {
@@ -1395,7 +1400,8 @@
     border: 1px solid var(--hairline);
     color: var(--ink);
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .arch-code-allow {
@@ -1426,7 +1432,8 @@
   .arch-footnote,
   .arch-note,
   .arch-worker-desc {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .arch-bullets code,
@@ -1501,7 +1508,9 @@
     border-radius: 4px;
     font-family: var(--font-mono);
     font-size: 0.72rem;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    flex-shrink: 0;
+    overflow-wrap: normal;
   }
 
   .arch-worker-bar {
@@ -1545,7 +1554,7 @@
     }
   }
 
-  @container arch-diagram (min-width: 880px) {
+  @container arch-diagram (min-width: 960px) {
     .arch-flow {
       grid-template-columns: minmax(175px, 0.9fr) auto minmax(265px, 1.35fr) auto minmax(215px, 1.05fr);
       align-items: stretch;
@@ -1742,6 +1751,46 @@
 
   .blueprint-shift-card p {
     font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+
+  .glossary-panel {
+    background-color: var(--surface);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-md);
+    padding: 0.85rem 1rem;
+  }
+
+  .glossary-panel > summary {
+    cursor: pointer;
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .glossary-list {
+    margin: 0.75rem 0 0;
+    padding: 0.65rem 0 0 0.85rem;
+    border-top: 1px solid var(--hairline);
+    border-left: 2px solid var(--hairline-strong);
+  }
+
+  .glossary-list dt {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 0.65rem;
+  }
+
+  .glossary-list dt:first-child {
+    margin-top: 0;
+  }
+
+  .glossary-list dd {
+    margin: 0.15rem 0 0;
+    font-size: 0.84rem;
     line-height: 1.5;
     color: var(--ink-muted);
   }
