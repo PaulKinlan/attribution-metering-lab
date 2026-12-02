@@ -12,7 +12,9 @@
       "/index.html",
       "/styles.css",
       "/app.js",
+      "/article-receiver.js",
       "/lib/*",
+      "/articles/*",
       "/api/*"
     ]
   },

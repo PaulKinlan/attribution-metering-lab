@@ -1,6 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_CACHE_SAVINGS_RATE,
+  DEFAULT_PAYWALL_CONVERSION_RATE,
+  DEFAULT_STRIP_LOSS_RATE,
+  DEFAULT_SUBSCRIPTION_ARPU_USD,
   PUBLISHER_DOCS,
   buildTextFragmentUrl,
   decodeQuoteReceipt,
@@ -11,7 +15,7 @@ import {
 } from "../src/metering.ts";
 
 describe("PUBLISHER_DOCS catalog", () => {
-  it("exposes three curated essays with non-empty spans", () => {
+  it("exposes three curated aifoc.us essays with verbatim spans", () => {
     assert.equal(PUBLISHER_DOCS.length, 3);
     const ids = PUBLISHER_DOCS.map((d) => d.id);
     assert.deepEqual(ids, [
@@ -27,6 +31,19 @@ describe("PUBLISHER_DOCS catalog", () => {
         assert.ok(span.text.length > 20);
       }
     }
+
+    assert.equal(
+      PUBLISHER_DOCS[0].spans[0].text,
+      "In computer science, transclusion is the inclusion of part or all of an electronic document into one or more other documents by reference via hypertext."
+    );
+    assert.equal(
+      PUBLISHER_DOCS[1].spans[0].text,
+      "The early years of hypertext research focused on the opportunities that digital text offered over the print medium."
+    );
+    assert.equal(
+      PUBLISHER_DOCS[2].spans[0].text,
+      "We have 30 years of being able to negotiate the content type and we have the technology via LLMs, having the two combined might be a powerful concept for the future of the web."
+    );
   });
 });
 
@@ -43,7 +60,8 @@ describe("buildTextFragmentUrl", () => {
   });
 
   it("supports prefix, suffix, and multi-line textStart,textEnd ranges", () => {
-    const multiLine = "First line starts the quoted block here.\nSecond line concludes the cited passage cleanly.";
+    const multiLine =
+      "First line starts the quoted block here.\nSecond line concludes the cited passage cleanly.";
     const result = buildTextFragmentUrl("https://aifoc.us/hypermedia/?v=1", multiLine, {
       prefix: "Context before",
       suffix: "Context after"
@@ -185,13 +203,17 @@ describe("WebCrypto Quote Receipts", () => {
 });
 
 describe("simulatePublisherEconomics", () => {
-  it("computes exact monthly numbers across all 3 publisher models", () => {
+  it("computes explicit monthly numbers with cache savings, strip loss, and Model B subscription revenue", () => {
     const result = simulatePublisherEconomics({
       monthlyQueries: 1_000_000,
       originCrawlRate: 2.5,
       referralCtr: 0.04,
       crawlCostPer1k: 0.5,
-      referralValueUsd: 0.08
+      referralValueUsd: 0.08,
+      cacheSavingsRate: DEFAULT_CACHE_SAVINGS_RATE,
+      stripLossRate: DEFAULT_STRIP_LOSS_RATE,
+      paywallConversionRate: DEFAULT_PAYWALL_CONVERSION_RATE,
+      subscriptionArpuUsd: DEFAULT_SUBSCRIPTION_ARPU_USD
     });
 
     assert.equal(result.models.length, 3);
@@ -201,56 +223,79 @@ describe("simulatePublisherEconomics", () => {
     assert.equal(zeroClick.crawlRequests, 2_500_000);
     assert.equal(zeroClick.crawlCostUsd, 1250);
     assert.equal(zeroClick.attributedReads, 0);
-    assert.equal(zeroClick.publisherClicks, 0);
-    assert.equal(zeroClick.referralRevenueUsd, 0);
+    assert.equal(zeroClick.unattributedReads, 1_000_000);
     assert.equal(zeroClick.netSustainabilityUsd, -1250);
 
-    // Model B: Hard Crawl Block / Paywall
+    // Model B: Hard Crawl Block / Paywall with real subscriber revenue
     const hardBlock = result.byId["hard-block"];
     assert.equal(hardBlock.crawlRequests, 125_000);
     assert.equal(hardBlock.crawlCostUsd, 62.5);
-    assert.equal(hardBlock.attributedReads, 0);
-    assert.equal(hardBlock.publisherClicks, 0);
-    assert.equal(hardBlock.netSustainabilityUsd, -62.5);
+    assert.equal(hardBlock.paywallSubscribers, 200);
+    assert.equal(hardBlock.subscriptionRevenueUsd, 1600);
+    assert.equal(hardBlock.netSustainabilityUsd, 1537.5);
 
-    // Model C: Metered Receipt Attribution
+    // Model C: Metered Receipt Attribution (60% cache savings -> 0.4x crawl; 35% strip loss -> 650k reads)
     const metered = result.byId["metered-attribution"];
     assert.equal(metered.crawlRequests, 1_000_000);
     assert.equal(metered.crawlCostUsd, 500);
-    assert.equal(metered.attributedReads, 1_000_000);
-    assert.equal(metered.publisherClicks, 40_000);
-    assert.equal(metered.referralRevenueUsd, 3200);
-    assert.equal(metered.netSustainabilityUsd, 2700);
+    assert.equal(metered.attributedReads, 650_000);
+    assert.equal(metered.unattributedReads, 350_000);
+    assert.equal(metered.publisherClicks, 26_000);
+    assert.equal(metered.referralRevenueUsd, 2080);
+    assert.equal(metered.netSustainabilityUsd, 1580);
     assert.equal(metered.clickToReadRatio, 0.04);
 
-    // Break-even CTR: $500 / (1,000,000 * $0.08) = 0.00625 (0.625%)
-    assert.equal(result.breakEvenCtr, 0.00625);
+    // Break-even CTR: $500 / (650,000 * $0.08) = 0.009615
+    assert.equal(result.breakEvenCtr, 0.009615);
   });
 
-  it("models negative sustainability when CTR falls below break-even and guards zero inputs", () => {
-    const collapsed = simulatePublisherEconomics({
+  it("exposes cacheSavingsRate and stripLossRate directly so high strip loss lets Model B beat Model C", () => {
+    const highStrip = simulatePublisherEconomics({
       monthlyQueries: 1_000_000,
-      originCrawlRate: 3.0,
-      referralCtr: 0.002,
-      crawlCostPer1k: 0.6,
-      referralValueUsd: 0.05
+      originCrawlRate: 2.5,
+      referralCtr: 0.04,
+      crawlCostPer1k: 0.5,
+      referralValueUsd: 0.08,
+      cacheSavingsRate: 0,
+      stripLossRate: 0.7,
+      paywallConversionRate: 0.0003,
+      subscriptionArpuUsd: 10
     });
 
-    const metered = collapsed.byId["metered-attribution"];
-    assert.equal(metered.crawlCostUsd, 720);
-    assert.equal(metered.publisherClicks, 2000);
-    assert.equal(metered.referralRevenueUsd, 100);
-    assert.equal(metered.netSustainabilityUsd, -620);
+    const metered = highStrip.byId["metered-attribution"];
+    const paywall = highStrip.byId["hard-block"];
 
+    // 0% cache savings -> full 2,500,000 crawl requests ($1,250 crawl cost)
+    assert.equal(metered.crawlRequests, 2_500_000);
+    assert.equal(metered.crawlCostUsd, 1250);
+    // 70% strip loss -> 300,000 attributed reads, 700,000 dark traffic
+    assert.equal(metered.attributedReads, 300_000);
+    assert.equal(metered.unattributedReads, 700_000);
+    assert.equal(metered.publisherClicks, 12_000);
+    assert.equal(metered.referralRevenueUsd, 960);
+    assert.equal(metered.netSustainabilityUsd, -290);
+
+    // Paywall with 300 subs at $10 ARPU -> $3,000 - $62.50 = +$2,937.50
+    assert.equal(paywall.paywallSubscribers, 300);
+    assert.equal(paywall.netSustainabilityUsd, 2937.5);
+    assert.ok(paywall.netSustainabilityUsd > metered.netSustainabilityUsd);
+  });
+
+  it("guards zero inputs and supports zero paywall conversion cleanly", () => {
     const zeroed = simulatePublisherEconomics({
       monthlyQueries: 0,
       originCrawlRate: 2.0,
       referralCtr: 0.05,
       crawlCostPer1k: 0.5,
-      referralValueUsd: 0
+      referralValueUsd: 0,
+      cacheSavingsRate: 0.5,
+      stripLossRate: 0.35,
+      paywallConversionRate: 0,
+      subscriptionArpuUsd: 0
     });
     assert.equal(zeroed.breakEvenCtr, null);
     assert.equal(zeroed.byId["metered-attribution"].netSustainabilityUsd, 0);
     assert.equal(zeroed.byId["metered-attribution"].clickToReadRatio, 0);
+    assert.equal(zeroed.byId["hard-block"].netSustainabilityUsd, 0);
   });
 });

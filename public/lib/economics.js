@@ -1,31 +1,52 @@
+/**
+ * @typedef {object} PublisherSpan
+ * @property {string} spanId
+ * @property {string} heading
+ * @property {string} text
+ * @property {string} prefix
+ * @property {string} suffix
+ */
+
+/**
+ * @typedef {object} PublisherDoc
+ * @property {string} id
+ * @property {string} title
+ * @property {string} url
+ * @property {string} author
+ * @property {string} publishedAt
+ * @property {string} summary
+ * @property {readonly PublisherSpan[]} spans
+ */
+
+/** @type {readonly PublisherDoc[]} */
 export const PUBLISHER_DOCS = Object.freeze([
   {
     id: "a-link-is-all-you-need",
-    title: "A Link Is All You Need",
+    title: "A link is all you need",
     url: "https://aifoc.us/a-link-is-all-you-need/",
     author: "Paul Kinlan",
-    publishedAt: "2025-02-14",
+    publishedAt: "2025-05-17",
     summary:
-      "Examines how deep-linked text fragments and verifiable attribution receipts replace unmeasured scraping with auditable reader click-throughs.",
+      "Examines hyperlinks, transclusion, and why open-web publishing depends on direct navigation links rather than unattributed synthesis.",
     spans: [
       {
         spanId: "span-1",
-        heading: "Citation Links vs. Unattributed Synthesis",
-        text: "Citation links without verifiable span resolution discard the relationship between the synthesized answer and the source document.",
+        heading: "Transclusion Definition",
+        text: "In computer science, transclusion is the inclusion of part or all of an electronic document into one or more other documents by reference via hypertext.",
         prefix: "",
         suffix: ""
       },
       {
         spanId: "span-2",
-        heading: "Text Fragments as Addressable Spans",
-        text: "A URL text fragment encodes exact start and end tokens directly in the client fragment, allowing any user agent to scroll and highlight the cited passage.",
+        heading: "Directed Graph Structure",
+        text: "This directed graph nature of the web has been fundamental to how we experience the web.",
         prefix: "",
         suffix: ""
       },
       {
         spanId: "span-3",
-        heading: "Signed Origin Receipts",
-        text: "When every quoted span carries a signed origin receipt, publishers can measure transclusion reads separately from human referral clicks.",
+        heading: "Open Web Incentives",
+        text: "Maybe we need to create more incentives for putting content on the open web and linking to it directly.",
         prefix: "",
         suffix: ""
       }
@@ -33,31 +54,31 @@ export const PUBLISHER_DOCS = Object.freeze([
   },
   {
     id: "hypermedia",
-    title: "Hypermedia Systems for Model Clients",
+    title: "hypermedia was always the point",
     url: "https://aifoc.us/hypermedia/",
     author: "Paul Kinlan",
-    publishedAt: "2025-03-08",
+    publishedAt: "2025-08-18",
     summary:
-      "Describes hypermedia controls, capability headers, and link relations that expose publisher metering contracts directly inside HTTP responses.",
+      "Traces hypertext research from early trails to Text Fragments and transcluded islands of web functionality.",
     spans: [
       {
         spanId: "span-1",
-        heading: "In-Band Attribution Controls",
-        text: "Hypermedia responses embed explicit state transitions and attribution headers alongside the representation instead of out-of-band scraping agreements.",
+        heading: "Early Hypertext Research",
+        text: "The early years of hypertext research focused on the opportunities that digital text offered over the print medium.",
         prefix: "",
         suffix: ""
       },
       {
         spanId: "span-2",
-        heading: "Binding Spans to Origin Keys",
-        text: "Returning an X-Attribution-Receipt header on a quote fetch binds the requested byte range or text span to the publisher origin key.",
+        heading: "Transcluded Islands",
+        text: "We need to explore the idea of securely running islands of functionality from the target page directly in the host.",
         prefix: "",
         suffix: ""
       },
       {
         spanId: "span-3",
-        heading: "Edge Ledger Reconciliation",
-        text: "Edge ledgers record both automated extraction volume and verified user navigation back to the canonical resource.",
+        heading: "Differentiating the Web via Links",
+        text: "The link is what makes the web, and the link is what will keep the web strong and differentiated from all other platforms.",
         prefix: "",
         suffix: ""
       }
@@ -65,37 +86,42 @@ export const PUBLISHER_DOCS = Object.freeze([
   },
   {
     id: "hyper-content-negotiation",
-    title: "Hyper Content Negotiation",
+    title: "hyper content negotiation",
     url: "https://aifoc.us/hyper-content-negotiation/",
     author: "Paul Kinlan",
-    publishedAt: "2025-04-19",
+    publishedAt: "2025-11-27",
     summary:
-      "Analyzes HTTP Accept headers, structured Markdown representations, and per-representation metering policies at origin edges.",
+      "Explores HTTP Accept negotiation, server-driven representation formats, and multimodal hypermedia delivery.",
     spans: [
       {
         spanId: "span-1",
-        heading: "Negotiated Representations",
-        text: "Content negotiation lets an origin serve concise structured spans to automated clients while reserving interactive layouts for browser navigation.",
+        heading: "Negotiating Content Types",
+        text: "We have 30 years of being able to negotiate the content type and we have the technology via LLMs, having the two combined might be a powerful concept for the future of the web.",
         prefix: "",
         suffix: ""
       },
       {
         spanId: "span-2",
-        heading: "Crawl Blocks vs. Unmetered Delivery",
-        text: "Hard bot blocks eliminate crawl overhead at the cost of zero discovery, whereas unmetered delivery shifts bandwidth costs solely onto the publisher.",
+        heading: "Server-Driven Representations",
+        text: "What if we introduce the ability for servers to determine the best way to return the content?",
         prefix: "",
         suffix: ""
       },
       {
         spanId: "span-3",
-        heading: "Reconciling Negotiated Spans",
-        text: "Metered content negotiation attaches a verifiable receipt token to every negotiated span so downstream click-throughs reconcile against crawl load.",
+        heading: "Flexible Hypermedia Platform",
+        text: "The thing is, the web is a hypermedia platform and it can be far more flexible than we treat it today.",
         prefix: "",
         suffix: ""
       }
     ]
   }
 ]);
+
+export const DEFAULT_CACHE_SAVINGS_RATE = 0.6;
+export const DEFAULT_STRIP_LOSS_RATE = 0.35;
+export const DEFAULT_PAYWALL_CONVERSION_RATE = 0.0002;
+export const DEFAULT_SUBSCRIPTION_ARPU_USD = 8.0;
 
 /**
  * Percent-encode a Text Fragment component per WICG URL Fragment Text Directives.
@@ -131,6 +157,7 @@ export function buildTextFragmentUrl(baseUrl, snippet, options = {}) {
     .filter(Boolean);
   const normalized = lines.join(" ");
 
+  /** @type {string[]} */
   const parts = [];
   if (options.prefix && options.prefix.trim()) {
     parts.push(`${encodeTextFragmentComponent(options.prefix)}-`);
@@ -157,10 +184,18 @@ export function buildTextFragmentUrl(baseUrl, snippet, options = {}) {
   return `${parsed.origin}${parsed.pathname}${parsed.search}${hashPrefix}${directive}`;
 }
 
+/**
+ * @param {number} value
+ * @returns {number}
+ */
 function roundUsd(value) {
   return Math.round(value * 100) / 100;
 }
 
+/**
+ * @param {unknown} value
+ * @returns {number}
+ */
 function sanitizeNonNegative(value) {
   const num = Number(value);
   if (!Number.isFinite(num) || num < 0) {
@@ -170,14 +205,38 @@ function sanitizeNonNegative(value) {
 }
 
 /**
+ * @param {unknown} value
+ * @param {number} fallback
+ * @param {number} max
+ * @returns {number}
+ */
+function sanitizeRate(value, fallback, max = 1) {
+  if (value === undefined || value === null || value === "") {
+    return fallback;
+  }
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(0, num));
+}
+
+/**
  * Compute monthly publisher sustainability metrics across 3 operating models:
  * (A) Zero-Click Scraping, (B) Hard Crawl Block / Paywall, (C) Metered Receipt Attribution.
+ * Every multiplier (cache savings, strip-on-copy loss, paywall conversion, subscription ARPU)
+ * is explicit and configurable rather than hardcoded.
+ *
  * @param {{
  *   monthlyQueries: number,
  *   originCrawlRate: number,
  *   referralCtr: number,
  *   crawlCostPer1k: number,
- *   referralValueUsd: number
+ *   referralValueUsd: number,
+ *   cacheSavingsRate?: number,
+ *   stripLossRate?: number,
+ *   paywallConversionRate?: number,
+ *   subscriptionArpuUsd?: number
  * }} params
  */
 export function simulatePublisherEconomics({
@@ -185,27 +244,46 @@ export function simulatePublisherEconomics({
   originCrawlRate,
   referralCtr,
   crawlCostPer1k,
-  referralValueUsd
+  referralValueUsd,
+  cacheSavingsRate = DEFAULT_CACHE_SAVINGS_RATE,
+  stripLossRate = DEFAULT_STRIP_LOSS_RATE,
+  paywallConversionRate = DEFAULT_PAYWALL_CONVERSION_RATE,
+  subscriptionArpuUsd = DEFAULT_SUBSCRIPTION_ARPU_USD
 }) {
   const queries = sanitizeNonNegative(monthlyQueries);
   const crawlRate = sanitizeNonNegative(originCrawlRate);
   const ctr = Math.min(1, sanitizeNonNegative(referralCtr));
   const costPer1k = sanitizeNonNegative(crawlCostPer1k);
   const valuePerClick = sanitizeNonNegative(referralValueUsd);
+  const cacheSavings = sanitizeRate(cacheSavingsRate, DEFAULT_CACHE_SAVINGS_RATE, 0.95);
+  const stripLoss = sanitizeRate(stripLossRate, DEFAULT_STRIP_LOSS_RATE, 0.95);
+  const paywallConversion = sanitizeRate(
+    paywallConversionRate,
+    DEFAULT_PAYWALL_CONVERSION_RATE,
+    0.25
+  );
+  const arpu =
+    subscriptionArpuUsd === undefined || subscriptionArpuUsd === null
+      ? DEFAULT_SUBSCRIPTION_ARPU_USD
+      : sanitizeNonNegative(subscriptionArpuUsd);
 
   // Model A: Zero-Click Scraping
   const zeroCrawlRequests = Math.round(queries * crawlRate);
   const zeroCrawlCostUsd = roundUsd((zeroCrawlRequests / 1000) * costPer1k);
   const zeroClickModel = {
-    id: "zero-click",
+    id: /** @type {const} */ ("zero-click"),
     label: "A. Zero-Click Scraping",
     description:
       "Automated clients fetch full origin pages without returning deep links or signed receipts.",
     crawlRequests: zeroCrawlRequests,
     crawlCostUsd: zeroCrawlCostUsd,
     attributedReads: 0,
+    unattributedReads: Math.round(queries),
     publisherClicks: 0,
+    paywallSubscribers: 0,
     referralRevenueUsd: 0,
+    subscriptionRevenueUsd: 0,
+    totalRevenueUsd: 0,
     netSustainabilityUsd: roundUsd(-zeroCrawlCostUsd),
     clickToReadRatio: 0
   };
@@ -213,37 +291,48 @@ export function simulatePublisherEconomics({
   // Model B: Hard Crawl Block / Paywall
   const blockCrawlRequests = Math.round(queries * crawlRate * 0.05);
   const blockCrawlCostUsd = roundUsd((blockCrawlRequests / 1000) * costPer1k);
+  const paywallSubscribers = Math.round(queries * paywallConversion);
+  const subscriptionRevenueUsd = roundUsd(paywallSubscribers * arpu);
   const hardBlockModel = {
-    id: "hard-block",
+    id: /** @type {const} */ ("hard-block"),
     label: "B. Hard Crawl Block / Paywall",
     description:
-      "Edge rules reject automated fetches with 403/paywall gates, cutting egress at the cost of zero citations.",
+      "Edge rules reject automated fetches with 403/paywall gates, cutting egress while monetizing direct subscribers.",
     crawlRequests: blockCrawlRequests,
     crawlCostUsd: blockCrawlCostUsd,
     attributedReads: 0,
+    unattributedReads: 0,
     publisherClicks: 0,
+    paywallSubscribers,
     referralRevenueUsd: 0,
-    netSustainabilityUsd: roundUsd(-blockCrawlCostUsd),
+    subscriptionRevenueUsd,
+    totalRevenueUsd: subscriptionRevenueUsd,
+    netSustainabilityUsd: roundUsd(subscriptionRevenueUsd - blockCrawlCostUsd),
     clickToReadRatio: 0
   };
 
   // Model C: Metered Receipt Attribution
-  // Negotiated compact span caching reduces raw origin scrapes by 60% (0.40x factor).
-  const meteredCrawlRequests = Math.round(queries * crawlRate * 0.4);
+  const crawlFactor = 1 - cacheSavings;
+  const meteredCrawlRequests = Math.round(queries * crawlRate * crawlFactor);
   const meteredCrawlCostUsd = roundUsd((meteredCrawlRequests / 1000) * costPer1k);
-  const meteredAttributedReads = Math.round(queries);
+  const meteredAttributedReads = Math.round(queries * (1 - stripLoss));
+  const meteredUnattributedReads = Math.max(0, Math.round(queries) - meteredAttributedReads);
   const meteredPublisherClicks = Math.round(meteredAttributedReads * ctr);
   const meteredRevenueUsd = roundUsd(meteredPublisherClicks * valuePerClick);
   const meteredModel = {
-    id: "metered-attribution",
+    id: /** @type {const} */ ("metered-attribution"),
     label: "C. Metered Receipt Attribution",
     description:
-      "Origin negotiates cached spans with X-Attribution-Receipt headers and #:~:text= links that reconcile clicks.",
+      "Origin negotiates cached spans with X-Attribution-Receipt headers and #:~:text= links, discounted by strip-on-copy loss.",
     crawlRequests: meteredCrawlRequests,
     crawlCostUsd: meteredCrawlCostUsd,
     attributedReads: meteredAttributedReads,
+    unattributedReads: meteredUnattributedReads,
     publisherClicks: meteredPublisherClicks,
+    paywallSubscribers: 0,
     referralRevenueUsd: meteredRevenueUsd,
+    subscriptionRevenueUsd: 0,
+    totalRevenueUsd: meteredRevenueUsd,
     netSustainabilityUsd: roundUsd(meteredRevenueUsd - meteredCrawlCostUsd),
     clickToReadRatio:
       meteredAttributedReads > 0
@@ -262,10 +351,18 @@ export function simulatePublisherEconomics({
       originCrawlRate: crawlRate,
       referralCtr: ctr,
       crawlCostPer1k: costPer1k,
-      referralValueUsd: valuePerClick
+      referralValueUsd: valuePerClick,
+      cacheSavingsRate: cacheSavings,
+      stripLossRate: stripLoss,
+      paywallConversionRate: paywallConversion,
+      subscriptionArpuUsd: arpu
     },
     breakEvenCtr,
-    models: [zeroClickModel, hardBlockModel, meteredModel],
+    models: /** @type {[typeof zeroClickModel, typeof hardBlockModel, typeof meteredModel]} */ ([
+      zeroClickModel,
+      hardBlockModel,
+      meteredModel
+    ]),
     byId: {
       "zero-click": zeroClickModel,
       "hard-block": hardBlockModel,

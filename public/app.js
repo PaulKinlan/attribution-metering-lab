@@ -1,25 +1,126 @@
-import { PUBLISHER_DOCS, simulatePublisherEconomics } from "/lib/economics.js";
-import { highlightElement } from "/lib/syntax-highlight.js";
+import {
+  DEFAULT_CACHE_SAVINGS_RATE,
+  DEFAULT_PAYWALL_CONVERSION_RATE,
+  DEFAULT_STRIP_LOSS_RATE,
+  DEFAULT_SUBSCRIPTION_ARPU_USD,
+  PUBLISHER_DOCS,
+  simulatePublisherEconomics
+} from "./lib/economics.js";
+import { highlightElement } from "./lib/syntax-highlight.js";
 
+/**
+ * @typedef {object} LedgerEventRow
+ * @property {number} id
+ * @property {string} eventType
+ * @property {string} docId
+ * @property {string | null} receiptId
+ * @property {string | null} spanHash
+ * @property {string | null} fragmentUrl
+ * @property {number} statusCode
+ * @property {string} detail
+ * @property {number} createdAt
+ */
+
+/**
+ * @typedef {object} LedgerSnapshot
+ * @property {string} sessionId
+ * @property {string} keyFingerprint
+ * @property {number} transclusionReads
+ * @property {number} clickThroughs
+ * @property {number} unattributedVisits
+ * @property {number} rejectedClicks
+ * @property {number} duplicateClicks
+ * @property {number} clickThroughRate
+ * @property {number | null} readToClickRatio
+ * @property {number | null} attributionSurvivalRate
+ * @property {number} createdAt
+ * @property {number} updatedAt
+ * @property {LedgerEventRow[]} events
+ */
+
+/**
+ * @typedef {object} EconomicsPreset
+ * @property {number} monthlyQueries
+ * @property {number} originCrawlRate
+ * @property {number} referralCtrPct
+ * @property {number} crawlCostPer1k
+ * @property {number} referralValueUsd
+ * @property {number} cacheSavingsPct
+ * @property {number} stripLossPct
+ * @property {number} paywallConvPct
+ * @property {number} paywallArpuUsd
+ */
+
+/** @type {EconomicsPreset} */
 const DEFAULT_ECON = {
   monthlyQueries: 1_000_000,
   originCrawlRate: 2.5,
   referralCtrPct: 4.0,
   crawlCostPer1k: 0.5,
-  referralValueUsd: 0.08
+  referralValueUsd: 0.08,
+  cacheSavingsPct: Math.round(DEFAULT_CACHE_SAVINGS_RATE * 100),
+  stripLossPct: Math.round(DEFAULT_STRIP_LOSS_RATE * 100),
+  paywallConvPct: Number((DEFAULT_PAYWALL_CONVERSION_RATE * 100).toFixed(2)),
+  paywallArpuUsd: DEFAULT_SUBSCRIPTION_ARPU_USD
 };
 
 const state = {
   docs: [...PUBLISHER_DOCS],
   sessionId: "",
   lastDocId: "",
+  lastDocTitle: "",
   lastCanonicalUrl: "",
+  lastArticlePath: "",
+  lastArticleUrl: "",
   lastReceipt: "",
   lastFragmentUrl: "",
+  /** @type {Record<string, unknown> | null} */
   lastPayload: null,
+  /** @type {LedgerSnapshot | null} */
   lastSnapshot: null
 };
 
+function setupEmbedBridge() {
+  const params = new URLSearchParams(window.location.search);
+  const isEmbedded = params.get("embed") === "1" || window.self !== window.top;
+  if (!isEmbedded) {
+    return;
+  }
+
+  document.documentElement.dataset.embed = "1";
+
+  let rafId = 0;
+  let lastHeight = 0;
+
+  const postHeight = () => {
+    rafId = 0;
+    const height = Math.ceil(document.documentElement.scrollHeight);
+    if (height > 0 && height !== lastHeight) {
+      lastHeight = height;
+      window.parent.postMessage({ type: "aifocus:lab-height", height }, "*");
+    }
+  };
+
+  const schedulePost = () => {
+    if (!rafId) {
+      rafId = window.requestAnimationFrame(postHeight);
+    }
+  };
+
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver(schedulePost);
+    observer.observe(document.documentElement);
+    if (document.body) {
+      observer.observe(document.body);
+    }
+  }
+  window.addEventListener("load", schedulePost);
+  schedulePost();
+}
+
+/**
+ * @returns {string}
+ */
 function createSessionId() {
   const bytes = new Uint8Array(4);
   crypto.getRandomValues(bytes);
@@ -27,6 +128,10 @@ function createSessionId() {
   return `lab-${suffix}`;
 }
 
+/**
+ * @param {string | null | undefined} raw
+ * @returns {string}
+ */
 function sanitizeSessionId(raw) {
   const cleaned = String(raw ?? "")
     .trim()
@@ -35,6 +140,9 @@ function sanitizeSessionId(raw) {
   return cleaned || createSessionId();
 }
 
+/**
+ * @returns {string}
+ */
 function resolveInitialSessionId() {
   const params = new URLSearchParams(window.location.search);
   const fromQuery = params.get("session");
@@ -52,6 +160,9 @@ function resolveInitialSessionId() {
   return createSessionId();
 }
 
+/**
+ * @param {string} sessionId
+ */
 function persistSessionId(sessionId) {
   try {
     window.sessionStorage.setItem("attribution-metering-session", sessionId);
@@ -60,6 +171,10 @@ function persistSessionId(sessionId) {
   }
 }
 
+/**
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
 function el(id) {
   const node = document.getElementById(id);
   if (!node) {
@@ -68,10 +183,78 @@ function el(id) {
   return node;
 }
 
+/**
+ * @param {string} id
+ * @returns {HTMLInputElement}
+ */
+function inputEl(id) {
+  const node = el(id);
+  if (!(node instanceof HTMLInputElement)) {
+    throw new Error(`Expected HTMLInputElement #${id}`);
+  }
+  return node;
+}
+
+/**
+ * @param {string} id
+ * @returns {HTMLSelectElement}
+ */
+function selectEl(id) {
+  const node = el(id);
+  if (!(node instanceof HTMLSelectElement)) {
+    throw new Error(`Expected HTMLSelectElement #${id}`);
+  }
+  return node;
+}
+
+/**
+ * @param {string} id
+ * @returns {HTMLButtonElement}
+ */
+function buttonEl(id) {
+  const node = el(id);
+  if (!(node instanceof HTMLButtonElement)) {
+    throw new Error(`Expected HTMLButtonElement #${id}`);
+  }
+  return node;
+}
+
+/**
+ * @param {string} id
+ * @returns {HTMLAnchorElement}
+ */
+function anchorEl(id) {
+  const node = el(id);
+  if (!(node instanceof HTMLAnchorElement)) {
+    throw new Error(`Expected HTMLAnchorElement #${id}`);
+  }
+  return node;
+}
+
+/**
+ * @param {string} id
+ * @returns {HTMLIFrameElement}
+ */
+function iframeEl(id) {
+  const node = el(id);
+  if (!(node instanceof HTMLIFrameElement)) {
+    throw new Error(`Expected HTMLIFrameElement #${id}`);
+  }
+  return node;
+}
+
+/**
+ * @param {number} n
+ * @returns {string}
+ */
 function formatNumber(n) {
   return new Intl.NumberFormat("en-US").format(Math.round(n));
 }
 
+/**
+ * @param {number} amount
+ * @returns {string}
+ */
 function formatUsd(amount) {
   const abs = Math.abs(amount);
   const formatted = new Intl.NumberFormat("en-US", {
@@ -83,11 +266,19 @@ function formatUsd(amount) {
   return amount < 0 ? `-${formatted}` : formatted;
 }
 
+/**
+ * @param {number | null | undefined} epochSec
+ * @returns {string}
+ */
 function formatTimestamp(epochSec) {
   if (!epochSec) return "—";
   return new Date(epochSec * 1000).toISOString().replace("T", " ").slice(0, 19) + "Z";
 }
 
+/**
+ * @param {string} segment
+ * @returns {Record<string, unknown> | null}
+ */
 function decodeBase64UrlJson(segment) {
   try {
     const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
@@ -98,12 +289,21 @@ function decodeBase64UrlJson(segment) {
     for (let i = 0; i < binary.length; i += 1) {
       bytes[i] = binary.charCodeAt(i);
     }
-    return JSON.parse(new TextDecoder().decode(bytes));
+    /** @type {unknown} */
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    return /** @type {Record<string, unknown>} */ (parsed);
   } catch {
     return null;
   }
 }
 
+/**
+ * @param {string} receipt
+ * @returns {string}
+ */
 function mutateReceiptForTamperTest(receipt) {
   const parts = receipt.split(".");
   if (parts.length !== 3) {
@@ -119,6 +319,10 @@ function mutateReceiptForTamperTest(receipt) {
   return `${parts[0]}.${parts[1]}.${tamperedSig}`;
 }
 
+/**
+ * @param {string} label
+ * @param {"neutral" | "ok" | "warn" | "danger"} [tone]
+ */
 function setActionStatus(label, tone = "neutral") {
   const badge = el("action-status");
   badge.textContent = label;
@@ -128,6 +332,21 @@ function setActionStatus(label, tone = "neutral") {
   if (tone === "danger") badge.classList.add("is-danger");
 }
 
+/**
+ * @param {string} label
+ * @param {"neutral" | "ok" | "warn"} [tone]
+ */
+function setPreviewBadge(label, tone = "neutral") {
+  const badge = el("preview-mode-badge");
+  badge.textContent = label;
+  badge.classList.remove("is-ok", "is-warn");
+  if (tone === "ok") badge.classList.add("is-ok");
+  if (tone === "warn") badge.classList.add("is-warn");
+}
+
+/**
+ * @param {{ method: string, path: string, status: number, headers: Headers, body: unknown }} params
+ */
 function renderWireExchange({ method, path, status, headers, body }) {
   el("wire-request-line").textContent = `${method} ${path}`;
   el("wire-summary-status").textContent = `${method} ${path} -> HTTP ${status}`;
@@ -137,10 +356,13 @@ function renderWireExchange({ method, path, status, headers, body }) {
   statusBadge.classList.remove("is-ok", "is-err");
   statusBadge.classList.add(status >= 200 && status < 300 ? "is-ok" : "is-err");
 
+  /** @type {string[]} */
   const headerLines = [];
   const inspectedNames = [
     "content-type",
     "cache-control",
+    "access-control-allow-origin",
+    "access-control-expose-headers",
     "x-attribution-receipt",
     "x-attribution-policy",
     "x-text-fragment",
@@ -158,6 +380,10 @@ function renderWireExchange({ method, path, status, headers, body }) {
   highlightElement(el("wire-body-pre"), JSON.stringify(body, null, 2), "json");
 }
 
+/**
+ * @param {string} receipt
+ * @param {Record<string, unknown> | null} [verificationMeta]
+ */
 function renderReceiptTrace(receipt, verificationMeta = null) {
   if (!receipt) {
     highlightElement(
@@ -167,12 +393,20 @@ function renderReceiptTrace(receipt, verificationMeta = null) {
         : "Issue or verify a quote receipt to inspect decoded Base64URL fields.",
       verificationMeta ? "json" : "plain"
     );
-    el("trace-summary-meta").textContent = verificationMeta?.reason || "HMAC-SHA256";
+    const reasonText =
+      verificationMeta && typeof verificationMeta.reason === "string"
+        ? verificationMeta.reason
+        : "HMAC-SHA256";
+    el("trace-summary-meta").textContent = reasonText;
     return;
   }
 
   const parts = receipt.split(".");
   const decoded = parts.length === 3 ? decodeBase64UrlJson(parts[1]) : null;
+  const iat = decoded && typeof decoded.iat === "number" ? decoded.iat : null;
+  const exp = decoded && typeof decoded.exp === "number" ? decoded.exp : null;
+  const jti = decoded && typeof decoded.jti === "string" ? decoded.jti : null;
+
   const trace = {
     format: parts.length === 3 ? `${parts[0]}.<payloadB64>.<sigB64>` : "malformed",
     tokenLengthBytes: receipt.length,
@@ -182,28 +416,33 @@ function renderReceiptTrace(receipt, verificationMeta = null) {
       signatureChars: parts[2]?.length ?? 0
     },
     decodedPayload: decoded,
-    issuedAtIso: decoded?.iat ? formatTimestamp(decoded.iat) : null,
-    expiresAtIso: decoded?.exp ? formatTimestamp(decoded.exp) : null,
+    issuedAtIso: iat ? formatTimestamp(iat) : null,
+    expiresAtIso: exp ? formatTimestamp(exp) : null,
     edgeVerification: verificationMeta
   };
-  el("trace-summary-meta").textContent = decoded?.jti
-    ? `jti:${decoded.jti}`
-    : "HMAC-SHA256";
+  el("trace-summary-meta").textContent = jti ? `jti:${jti}` : "HMAC-SHA256";
   highlightElement(el("wire-trace-pre"), JSON.stringify(trace, null, 2), "json");
 }
 
+/**
+ * @param {LedgerSnapshot | null | undefined} snapshot
+ */
 function renderLedgerSnapshot(snapshot) {
-  state.lastSnapshot = snapshot;
+  state.lastSnapshot = snapshot ?? null;
   if (!snapshot) return;
 
   el("stat-reads").textContent = formatNumber(snapshot.transclusionReads);
   el("stat-clicks").textContent = formatNumber(snapshot.clickThroughs);
+  el("stat-unattributed").textContent = formatNumber(snapshot.unattributedVisits ?? 0);
   el("stat-ctr").textContent = `${(snapshot.clickThroughRate * 100).toFixed(1)}%`;
+  el("stat-survival").textContent =
+    snapshot.attributionSurvivalRate === null || snapshot.attributionSurvivalRate === undefined
+      ? "—"
+      : `${(snapshot.attributionSurvivalRate * 100).toFixed(1)}%`;
   el("stat-rejected").textContent = `${snapshot.rejectedClicks} / ${snapshot.duplicateClicks}`;
   el("stat-fingerprint").textContent = snapshot.keyFingerprint || "uninitialized";
 
-  const syncBtn = el("sync-ctr-btn");
-  syncBtn.disabled = snapshot.transclusionReads === 0;
+  buttonEl("sync-ctr-btn").disabled = snapshot.transclusionReads === 0;
 
   const events = Array.isArray(snapshot.events) ? snapshot.events : [];
   el("ledger-events-count").textContent = `${events.length} event${events.length === 1 ? "" : "s"}`;
@@ -211,7 +450,7 @@ function renderLedgerSnapshot(snapshot) {
   if (events.length === 0) {
     highlightElement(
       el("wire-ledger-pre"),
-      `Session "${snapshot.sessionId}" initialized (${snapshot.keyFingerprint}).\nNo quote or click events recorded yet.`,
+      `Session "${snapshot.sessionId}" initialized (${snapshot.keyFingerprint}).\nNo quote, click, or dark-traffic events recorded yet.`,
       "plain"
     );
     return;
@@ -227,41 +466,78 @@ function renderLedgerSnapshot(snapshot) {
 
 function updateCitationButtons() {
   const hasReceipt = Boolean(state.lastReceipt);
-  el("verify-click-btn").disabled = !hasReceipt;
-  el("dedupe-click-btn").disabled = !hasReceipt;
-  el("tamper-click-btn").disabled = !hasReceipt;
-  el("strip-copy-btn").disabled = !hasReceipt;
-  el("copy-fragment-btn").disabled = !state.lastFragmentUrl;
+  buttonEl("verify-click-btn").disabled = !hasReceipt;
+  buttonEl("dedupe-click-btn").disabled = !hasReceipt;
+  buttonEl("tamper-click-btn").disabled = !hasReceipt;
+  buttonEl("copy-sanitized-btn").disabled = !state.lastArticlePath;
+  buttonEl("copy-fragment-btn").disabled = !state.lastFragmentUrl;
+
+  const directLink = anchorEl("citation-direct-link");
+  const sanitizedLink = anchorEl("citation-sanitized-link");
+  directLink.classList.toggle("is-disabled", !state.lastArticleUrl);
+  sanitizedLink.classList.toggle("is-disabled", !state.lastArticlePath);
 }
 
+/**
+ * @param {Record<string, unknown>} data
+ */
 function renderIssuedCitation(data) {
-  state.lastDocId = data.docId || "";
-  state.lastCanonicalUrl = data.canonicalUrl || "";
-  state.lastReceipt = data.receipt || "";
-  state.lastFragmentUrl = data.fragmentUrl || "";
-  state.lastPayload = data.payload || null;
+  state.lastDocId = typeof data.docId === "string" ? data.docId : "";
+  state.lastDocTitle = typeof data.title === "string" ? data.title : state.lastDocId;
+  state.lastCanonicalUrl = typeof data.canonicalUrl === "string" ? data.canonicalUrl : "";
+  state.lastArticlePath =
+    typeof data.articlePath === "string"
+      ? data.articlePath
+      : state.lastDocId
+        ? `/articles/${encodeURIComponent(state.lastDocId)}`
+        : "";
+  state.lastArticleUrl = typeof data.articleUrl === "string" ? data.articleUrl : "";
+  state.lastReceipt = typeof data.receipt === "string" ? data.receipt : "";
+  state.lastFragmentUrl = typeof data.fragmentUrl === "string" ? data.fragmentUrl : "";
+  state.lastPayload =
+    data.payload && typeof data.payload === "object" && !Array.isArray(data.payload)
+      ? /** @type {Record<string, unknown>} */ (data.payload)
+      : null;
 
-  el("issued-span-text").textContent = data.spanText || "";
+  el("issued-span-text").textContent = typeof data.spanText === "string" ? data.spanText : "";
   el("issued-receipt-token").textContent = state.lastReceipt || "—";
 
-  const link = el("issued-fragment-link");
+  const directLink = anchorEl("citation-direct-link");
+  if (state.lastArticleUrl) {
+    directLink.href = state.lastArticleUrl;
+    el("citation-direct-url-preview").textContent = state.lastArticleUrl;
+  } else {
+    directLink.href = "#referral-bench";
+    el("citation-direct-url-preview").textContent = "—";
+  }
+
+  const sanitizedLink = anchorEl("citation-sanitized-link");
+  if (state.lastArticlePath) {
+    sanitizedLink.href = state.lastArticlePath;
+    el("sanitized-markdown-preview").textContent = `[${state.lastDocTitle}](${state.lastArticlePath})`;
+  } else {
+    sanitizedLink.href = "#referral-bench";
+    el("sanitized-markdown-preview").textContent = "[Article title](/articles/...)";
+  }
+
+  const externalLink = anchorEl("issued-fragment-link");
   if (state.lastFragmentUrl) {
     try {
       const parsed = new URL(state.lastFragmentUrl);
       if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-        link.href = parsed.toString();
-        link.textContent = parsed.toString();
-        link.classList.remove("is-empty");
+        externalLink.href = parsed.toString();
+        externalLink.textContent = parsed.toString();
+        externalLink.classList.remove("is-empty");
       }
     } catch {
-      link.href = "#protocol-heading";
-      link.textContent = "—";
-      link.classList.add("is-empty");
+      externalLink.href = "#referral-bench";
+      externalLink.textContent = "—";
+      externalLink.classList.add("is-empty");
     }
   } else {
-    link.href = "#protocol-heading";
-    link.textContent = "—";
-    link.classList.add("is-empty");
+    externalLink.href = "#referral-bench";
+    externalLink.textContent = "—";
+    externalLink.classList.add("is-empty");
   }
 
   updateCitationButtons();
@@ -270,23 +546,36 @@ function renderIssuedCitation(data) {
 
 function clearIssuedCitation() {
   state.lastDocId = "";
+  state.lastDocTitle = "";
   state.lastCanonicalUrl = "";
+  state.lastArticlePath = "";
+  state.lastArticleUrl = "";
   state.lastReceipt = "";
   state.lastFragmentUrl = "";
   state.lastPayload = null;
+
   el("issued-span-text").textContent =
-    "Issue a quote to generate a deep-linked #:~:text= fragment URL and X-Attribution-Receipt token.";
+    "Issue a quote below or in Quick Experiments to populate a verbatim aifoc.us citation card and signed receipt.";
   el("issued-receipt-token").textContent = "—";
-  const link = el("issued-fragment-link");
-  link.href = "#protocol-heading";
-  link.textContent = "—";
-  link.classList.add("is-empty");
+  el("citation-direct-url-preview").textContent = "—";
+  el("sanitized-markdown-preview").textContent = "[Article title](/articles/...)";
+
+  const directLink = anchorEl("citation-direct-link");
+  directLink.href = "#referral-bench";
+  const sanitizedLink = anchorEl("citation-sanitized-link");
+  sanitizedLink.href = "#referral-bench";
+
+  const externalLink = anchorEl("issued-fragment-link");
+  externalLink.href = "#referral-bench";
+  externalLink.textContent = "—";
+  externalLink.classList.add("is-empty");
+
   updateCitationButtons();
   renderReceiptTrace("");
 }
 
 function populateDocSelectors() {
-  const docSelect = el("doc-select");
+  const docSelect = selectEl("doc-select");
   const docOptions = state.docs.map((doc) => {
     const opt = document.createElement("option");
     opt.value = doc.id;
@@ -298,13 +587,13 @@ function populateDocSelectors() {
 }
 
 function populateSpanSelector() {
-  const docId = el("doc-select").value;
+  const docId = selectEl("doc-select").value;
   const doc = state.docs.find((d) => d.id === docId) ?? state.docs[0];
   if (!doc) return;
 
   el("doc-summary").textContent = doc.summary;
 
-  const spanSelect = el("span-select");
+  const spanSelect = selectEl("span-select");
   const spanOptions = doc.spans.map((span) => {
     const opt = document.createElement("option");
     opt.value = span.spanId;
@@ -314,10 +603,36 @@ function populateSpanSelector() {
   spanSelect.replaceChildren(...spanOptions);
 }
 
+/**
+ * Safely parse JSON responses from the Worker without throwing on non-JSON errors.
+ * @param {string} path
+ * @param {RequestInit} [options]
+ * @returns {Promise<{ res: Response, body: Record<string, unknown> }>}
+ */
 async function apiJson(path, options = {}) {
   const method = options.method || "GET";
   const res = await fetch(path, options);
-  const body = await res.json();
+  const rawText = await res.text();
+  /** @type {Record<string, unknown>} */
+  let body = {};
+  if (rawText.trim().length > 0) {
+    try {
+      /** @type {unknown} */
+      const parsed = JSON.parse(rawText);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        body = /** @type {Record<string, unknown>} */ (parsed);
+      } else {
+        body = { data: parsed };
+      }
+    } catch {
+      body = {
+        error: "Non-JSON response from edge Worker",
+        status: res.status,
+        rawText: rawText.slice(0, 400)
+      };
+    }
+  }
+
   renderWireExchange({
     method,
     path,
@@ -328,21 +643,47 @@ async function apiJson(path, options = {}) {
   return { res, body };
 }
 
+/**
+ * @param {string} sessionId
+ */
 async function loadLedger(sessionId) {
   const cleaned = sanitizeSessionId(sessionId);
   state.sessionId = cleaned;
-  el("session-id-input").value = cleaned;
+  inputEl("session-id-input").value = cleaned;
   persistSessionId(cleaned);
 
   const { res, body } = await apiJson(`/api/ledger/${encodeURIComponent(cleaned)}`);
   if (res.ok && body.ledger) {
-    renderLedgerSnapshot(body.ledger);
+    renderLedgerSnapshot(/** @type {LedgerSnapshot} */ (body.ledger));
   }
 }
 
+/**
+ * Refresh the DO ledger after an iframe sendBeacon write settles.
+ * @param {number} previousEventId
+ */
+async function refreshLedgerAfterBeacon(previousEventId) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await new Promise((resolve) => window.setTimeout(resolve, 120 + attempt * 100));
+    const { res, body } = await apiJson(`/api/ledger/${encodeURIComponent(state.sessionId)}`);
+    if (res.ok && body.ledger) {
+      const snapshot = /** @type {LedgerSnapshot} */ (body.ledger);
+      renderLedgerSnapshot(snapshot);
+      const newestId = snapshot.events[0]?.id ?? 0;
+      if (newestId > previousEventId) {
+        return snapshot;
+      }
+    }
+  }
+  return state.lastSnapshot;
+}
+
+/**
+ * @returns {Promise<boolean>}
+ */
 async function issueQuote() {
-  const docId = el("doc-select").value;
-  const spanId = el("span-select").value;
+  const docId = selectEl("doc-select").value;
+  const spanId = selectEl("span-select").value;
   const path = `/api/quote/${encodeURIComponent(docId)}?session=${encodeURIComponent(
     state.sessionId
   )}&span=${encodeURIComponent(spanId)}`;
@@ -351,7 +692,9 @@ async function issueQuote() {
   const { res, body } = await apiJson(path);
   if (res.ok) {
     renderIssuedCitation(body);
-    renderLedgerSnapshot(body.ledger);
+    if (body.ledger) {
+      renderLedgerSnapshot(/** @type {LedgerSnapshot} */ (body.ledger));
+    }
     setActionStatus("200 Quote Issued", "ok");
   } else {
     setActionStatus(`HTTP ${res.status} Error`, "danger");
@@ -359,6 +702,10 @@ async function issueQuote() {
   return res.ok;
 }
 
+/**
+ * @param {string} receiptToSend
+ * @param {string} modeLabel
+ */
 async function submitClickReceipt(receiptToSend, modeLabel) {
   if (!receiptToSend) return;
   setActionStatus(`Submitting (${modeLabel})...`, "warn");
@@ -368,62 +715,68 @@ async function submitClickReceipt(receiptToSend, modeLabel) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       sessionId: state.sessionId,
-      receipt: receiptToSend
+      receipt: receiptToSend,
+      transport: "direct_post"
     })
   });
 
   if (body.ledger) {
-    renderLedgerSnapshot(body.ledger);
+    renderLedgerSnapshot(/** @type {LedgerSnapshot} */ (body.ledger));
   }
 
   renderReceiptTrace(receiptToSend, {
     httpStatus: res.status,
     verified: Boolean(body.verified),
     deduplicated: Boolean(body.deduplicated),
-    reason: body.reason ?? null
+    reason: typeof body.reason === "string" ? body.reason : null
   });
 
-  if (res.status === 200 && body.deduplicated) {
-    setActionStatus("200 Deduplicated", "warn");
+  if (res.status === 409) {
+    setActionStatus("409 Replay Rejected", "warn");
   } else if (res.status === 200 && body.verified) {
     setActionStatus("200 Click Verified", "ok");
   } else {
-    setActionStatus(`401 Rejected (${body.reason || "invalid"})`, "danger");
+    const reason = typeof body.reason === "string" ? body.reason : "invalid";
+    setActionStatus(`401 Rejected (${reason})`, "danger");
   }
 }
 
-async function simulateStripOnCopy() {
-  if (!state.lastReceipt) {
+/**
+ * Navigate Pane 2 iframe to the attributed citation URL (triggers real sendBeacon settlement).
+ */
+async function navigateAttributedPreview() {
+  if (!state.lastArticleUrl) {
     const ok = await issueQuote();
     if (!ok) return;
   }
-  setActionStatus("Simulating strip-on-copy...", "warn");
-  const strippedUrl = state.lastCanonicalUrl || state.lastFragmentUrl.split("#")[0];
+  if (!state.lastArticleUrl) return;
+  el("preview-url-bar").textContent = state.lastArticleUrl;
+  setPreviewBadge("Loading attributed link...", "ok");
+  setActionStatus("Navigating Preview (Attributed)...", "warn");
+  iframeEl("publisher-preview-frame").src = state.lastArticleUrl;
+}
 
-  const { res, body } = await apiJson("/api/click-receipt", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      sessionId: state.sessionId,
-      receipt: "",
-      strippedFragment: true,
-      docId: state.lastDocId,
-      strippedUrl
-    })
-  });
+/**
+ * Strip query + fragment via sanitized Markdown copy and navigate Pane 2 to bare /articles/:docId.
+ */
+async function copySanitizedAndNavigatePreview() {
+  if (!state.lastArticlePath) {
+    const ok = await issueQuote();
+    if (!ok) return;
+  }
+  if (!state.lastArticlePath) return;
 
-  if (body.ledger) {
-    renderLedgerSnapshot(body.ledger);
+  const sanitizedMd = `[${state.lastDocTitle}](${state.lastArticlePath})`;
+  try {
+    await navigator.clipboard.writeText(sanitizedMd);
+  } catch {
+    // Clipboard access can be restricted inside cross-origin embeds
   }
 
-  renderReceiptTrace("", {
-    httpStatus: res.status,
-    verified: false,
-    reason: body.reason ?? "receipt_and_fragment_stripped",
-    originalFragmentUrl: state.lastFragmentUrl,
-    strippedUrl
-  });
-  setActionStatus("400 Unattributed (Strip-on-Copy)", "danger");
+  el("preview-url-bar").textContent = `${window.location.origin}${state.lastArticlePath}`;
+  setPreviewBadge("Loading stripped URL...", "warn");
+  setActionStatus("Navigating Preview (Stripped / Dark Traffic)...", "warn");
+  iframeEl("publisher-preview-frame").src = state.lastArticlePath;
 }
 
 async function resetCurrentLedger() {
@@ -433,22 +786,35 @@ async function resetCurrentLedger() {
     { method: "DELETE" }
   );
   if (res.ok && body.ledger) {
-    renderLedgerSnapshot(body.ledger);
+    renderLedgerSnapshot(/** @type {LedgerSnapshot} */ (body.ledger));
     clearIssuedCitation();
+    iframeEl("publisher-preview-frame").src = "about:blank";
+    el("preview-url-bar").textContent =
+      "Click an attributed or stripped link in Pane 1 to navigate /articles/:docId";
+    setPreviewBadge("Idle", "neutral");
     setActionStatus("Ledger Reset", "neutral");
   }
 }
 
 function readEconomicsInputs() {
   return {
-    monthlyQueries: Number(el("slider-queries").value),
-    originCrawlRate: Number(el("slider-crawl-rate").value),
-    referralCtr: Number(el("slider-ctr").value) / 100,
-    crawlCostPer1k: Number(el("slider-crawl-cost").value),
-    referralValueUsd: Number(el("slider-referral-val").value)
+    monthlyQueries: Number(inputEl("slider-queries").value),
+    originCrawlRate: Number(inputEl("slider-crawl-rate").value),
+    referralCtr: Number(inputEl("slider-ctr").value) / 100,
+    crawlCostPer1k: Number(inputEl("slider-crawl-cost").value),
+    referralValueUsd: Number(inputEl("slider-referral-val").value),
+    cacheSavingsRate: Number(inputEl("slider-cache-savings").value) / 100,
+    stripLossRate: Number(inputEl("slider-strip-loss").value) / 100,
+    paywallConversionRate: Number(inputEl("slider-paywall-conv").value) / 100,
+    subscriptionArpuUsd: Number(inputEl("slider-paywall-arpu").value)
   };
 }
 
+/**
+ * @param {string} labelText
+ * @param {string} valueText
+ * @returns {HTMLDivElement}
+ */
 function buildStatCell(labelText, valueText) {
   const wrap = document.createElement("div");
   wrap.className = "model-stat";
@@ -461,20 +827,25 @@ function buildStatCell(labelText, valueText) {
   val.className = "model-stat-val";
   val.textContent = valueText;
 
-  wrap.append(label, val);
+  wrap.replaceChildren(label, val);
   return wrap;
 }
 
 function renderEconomics() {
   const inputs = readEconomicsInputs();
+  const sim = simulatePublisherEconomics(inputs);
 
   el("out-queries").textContent = formatNumber(inputs.monthlyQueries);
   el("out-crawl-rate").textContent = `${inputs.originCrawlRate.toFixed(1)}x`;
   el("out-ctr").textContent = `${(inputs.referralCtr * 100).toFixed(1)}%`;
   el("out-crawl-cost").textContent = `$${inputs.crawlCostPer1k.toFixed(2)}`;
   el("out-referral-val").textContent = `$${inputs.referralValueUsd.toFixed(2)}`;
+  el("out-cache-savings").textContent = `${Math.round(inputs.cacheSavingsRate * 100)}%`;
+  el("out-strip-loss").textContent = `${Math.round(inputs.stripLossRate * 100)}%`;
+  const subs = sim.byId["hard-block"].paywallSubscribers;
+  el("out-paywall-conv").textContent = `${(inputs.paywallConversionRate * 100).toFixed(2)}% (${formatNumber(subs)} subs)`;
+  el("out-paywall-arpu").textContent = `$${inputs.subscriptionArpuUsd.toFixed(2)}`;
 
-  const sim = simulatePublisherEconomics(inputs);
   const breakEvenNode = el("breakeven-ctr-value");
   breakEvenNode.textContent =
     sim.breakEvenCtr === null ? "N/A" : `${(sim.breakEvenCtr * 100).toFixed(2)}%`;
@@ -501,7 +872,7 @@ function renderEconomics() {
     net.className = `model-net ${isPositive ? "is-positive" : "is-negative"}`;
     net.textContent = `${formatUsd(model.netSustainabilityUsd)} / mo`;
 
-    head.append(title, net);
+    head.replaceChildren(title, net);
 
     const desc = document.createElement("p");
     desc.className = "model-desc";
@@ -511,32 +882,51 @@ function renderEconomics() {
     track.className = "bar-track";
     const fill = document.createElement("div");
     fill.className = `bar-fill ${isPositive ? "is-positive" : "is-negative"}`;
-    const pct = Math.max(4, Math.round((Math.abs(model.netSustainabilityUsd) / maxMagnitude) * 100));
+    const pct = Math.max(
+      4,
+      Math.round((Math.abs(model.netSustainabilityUsd) / maxMagnitude) * 100)
+    );
     fill.style.setProperty("--bar-pct", `${pct}%`);
-    track.append(fill);
+    track.replaceChildren(fill);
 
     const stats = document.createElement("div");
     stats.className = "model-stats";
-    stats.append(
-      buildStatCell("Attributed Reads", formatNumber(model.attributedReads)),
-      buildStatCell("Publisher Clicks", formatNumber(model.publisherClicks)),
-      buildStatCell("Crawl Cost", formatUsd(model.crawlCostUsd)),
-      buildStatCell("Referral Rev.", formatUsd(model.referralRevenueUsd))
-    );
+    if (model.id === "hard-block") {
+      stats.replaceChildren(
+        buildStatCell("Subscribers", formatNumber(model.paywallSubscribers)),
+        buildStatCell("Blocked Crawls", formatNumber(model.crawlRequests)),
+        buildStatCell("Edge Cost", formatUsd(model.crawlCostUsd)),
+        buildStatCell("Sub. Revenue", formatUsd(model.subscriptionRevenueUsd))
+      );
+    } else {
+      stats.replaceChildren(
+        buildStatCell("Attributed Reads", formatNumber(model.attributedReads)),
+        buildStatCell("Dark Traffic", formatNumber(model.unattributedReads)),
+        buildStatCell("Crawl Cost", formatUsd(model.crawlCostUsd)),
+        buildStatCell("Referral Rev.", formatUsd(model.referralRevenueUsd))
+      );
+    }
 
-    card.append(head, desc, track, stats);
+    card.replaceChildren(head, desc, track, stats);
     return card;
   });
 
   el("models-container").replaceChildren(...cards);
 }
 
+/**
+ * @param {EconomicsPreset} preset
+ */
 function applyEconomicsPreset(preset) {
-  el("slider-queries").value = String(preset.monthlyQueries);
-  el("slider-crawl-rate").value = String(preset.originCrawlRate);
-  el("slider-ctr").value = String(preset.referralCtrPct);
-  el("slider-crawl-cost").value = String(preset.crawlCostPer1k);
-  el("slider-referral-val").value = String(preset.referralValueUsd);
+  inputEl("slider-queries").value = String(preset.monthlyQueries);
+  inputEl("slider-crawl-rate").value = String(preset.originCrawlRate);
+  inputEl("slider-ctr").value = String(preset.referralCtrPct);
+  inputEl("slider-crawl-cost").value = String(preset.crawlCostPer1k);
+  inputEl("slider-referral-val").value = String(preset.referralValueUsd);
+  inputEl("slider-cache-savings").value = String(preset.cacheSavingsPct);
+  inputEl("slider-strip-loss").value = String(preset.stripLossPct);
+  inputEl("slider-paywall-conv").value = String(preset.paywallConvPct);
+  inputEl("slider-paywall-arpu").value = String(preset.paywallArpuUsd);
   renderEconomics();
 }
 
@@ -553,22 +943,88 @@ function installPopoverFallbackIfNeeded() {
 
 function highlightStaticCodeBlocks() {
   document.querySelectorAll("pre.blueprint-code code").forEach((codeEl) => {
-    highlightElement(codeEl);
+    if (codeEl instanceof HTMLElement) {
+      highlightElement(codeEl);
+    }
   });
 }
 
+/**
+ * Handle same-origin notifications from /articles/:docId receiver script.
+ * @param {MessageEvent<unknown>} event
+ */
+function handleArticleVisitMessage(event) {
+  if (event.origin !== window.location.origin) {
+    return;
+  }
+  if (!event.data || typeof event.data !== "object") {
+    return;
+  }
+  const msg = /** @type {Record<string, unknown>} */ (event.data);
+  if (msg.type !== "aifocus:article-visit") {
+    return;
+  }
+
+  const visitedUrl = typeof msg.url === "string" ? msg.url : "";
+  if (visitedUrl) {
+    el("preview-url-bar").textContent = visitedUrl;
+  }
+
+  const prevEventId = state.lastSnapshot?.events?.[0]?.id ?? 0;
+  const attributed = Boolean(msg.attributed);
+
+  if (attributed) {
+    setPreviewBadge("Attributed · sendBeacon", "ok");
+    const receipt = typeof msg.receipt === "string" ? msg.receipt : state.lastReceipt;
+    renderReceiptTrace(receipt, {
+      transport: "navigator.sendBeacon",
+      beaconQueued: Boolean(msg.beaconQueued),
+      highlightedSpanId: msg.highlightedSpanId ?? null,
+      hasTextFragment: Boolean(msg.hasTextFragment),
+      url: visitedUrl
+    });
+    void refreshLedgerAfterBeacon(prevEventId).then((snapshot) => {
+      const latest = snapshot?.events?.[0];
+      if (latest?.eventType === "click_deduplicated") {
+        setActionStatus("409 Replay (sendBeacon)", "warn");
+      } else if (latest?.eventType === "click_rejected") {
+        setActionStatus("401 Rejected (sendBeacon)", "danger");
+      } else {
+        setActionStatus("200 Click Settled (sendBeacon)", "ok");
+      }
+    });
+  } else {
+    setPreviewBadge("Unattributed · Dark Traffic", "warn");
+    renderReceiptTrace("", {
+      transport: "navigator.sendBeacon",
+      endpoint: "/api/unattributed-visit",
+      attributed: false,
+      reason: "no_receipt_organic_visit",
+      hasTextFragment: Boolean(msg.hasTextFragment),
+      strippedUrl: visitedUrl
+    });
+    void refreshLedgerAfterBeacon(prevEventId).then(() => {
+      setActionStatus("200 Unattributed Visit (Dark Traffic)", "warn");
+    });
+  }
+}
+
 async function init() {
+  setupEmbedBridge();
   highlightStaticCodeBlocks();
   installPopoverFallbackIfNeeded();
+
   state.sessionId = resolveInitialSessionId();
-  el("session-id-input").value = state.sessionId;
+  inputEl("session-id-input").value = state.sessionId;
   persistSessionId(state.sessionId);
 
   populateDocSelectors();
   renderEconomics();
   updateCitationButtons();
 
-  el("doc-select").addEventListener("change", populateSpanSelector);
+  window.addEventListener("message", handleArticleVisitMessage);
+
+  selectEl("doc-select").addEventListener("change", populateSpanSelector);
 
   el("quote-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -579,12 +1035,12 @@ async function init() {
     void issueQuote();
   });
 
-  el("try-verify-btn").addEventListener("click", async () => {
-    if (!state.lastReceipt) {
-      const ok = await issueQuote();
-      if (!ok) return;
-    }
-    await submitClickReceipt(state.lastReceipt, "valid");
+  el("try-direct-nav-btn").addEventListener("click", () => {
+    void navigateAttributedPreview();
+  });
+
+  el("try-strip-nav-btn").addEventListener("click", () => {
+    void copySanitizedAndNavigatePreview();
   });
 
   el("try-tamper-btn").addEventListener("click", async () => {
@@ -595,8 +1051,31 @@ async function init() {
     await submitClickReceipt(mutateReceiptForTamperTest(state.lastReceipt), "tampered");
   });
 
-  el("try-strip-btn").addEventListener("click", () => {
-    void simulateStripOnCopy();
+  el("try-replay-btn").addEventListener("click", async () => {
+    if (!state.lastReceipt) {
+      const ok = await issueQuote();
+      if (!ok) return;
+      await submitClickReceipt(state.lastReceipt, "initial");
+    }
+    await submitClickReceipt(state.lastReceipt, "replay");
+  });
+
+  el("citation-direct-link").addEventListener("click", () => {
+    if (!state.lastArticleUrl) return;
+    el("preview-url-bar").textContent = state.lastArticleUrl;
+    setPreviewBadge("Loading attributed link...", "ok");
+    setActionStatus("Navigating Preview (Attributed)...", "warn");
+  });
+
+  el("citation-sanitized-link").addEventListener("click", () => {
+    if (!state.lastArticlePath) return;
+    el("preview-url-bar").textContent = `${window.location.origin}${state.lastArticlePath}`;
+    setPreviewBadge("Loading stripped URL...", "warn");
+    setActionStatus("Navigating Preview (Stripped / Dark Traffic)...", "warn");
+  });
+
+  el("copy-sanitized-btn").addEventListener("click", () => {
+    void copySanitizedAndNavigatePreview();
   });
 
   el("verify-click-btn").addEventListener("click", () => {
@@ -604,15 +1083,11 @@ async function init() {
   });
 
   el("dedupe-click-btn").addEventListener("click", () => {
-    void submitClickReceipt(state.lastReceipt, "duplicate");
+    void submitClickReceipt(state.lastReceipt, "replay");
   });
 
   el("tamper-click-btn").addEventListener("click", () => {
     void submitClickReceipt(mutateReceiptForTamperTest(state.lastReceipt), "tampered");
-  });
-
-  el("strip-copy-btn").addEventListener("click", () => {
-    void simulateStripOnCopy();
   });
 
   el("copy-fragment-btn").addEventListener("click", async () => {
@@ -627,7 +1102,7 @@ async function init() {
 
   el("load-session-btn").addEventListener("click", () => {
     clearIssuedCitation();
-    void loadLedger(el("session-id-input").value);
+    void loadLedger(inputEl("session-id-input").value);
   });
 
   el("new-session-btn").addEventListener("click", () => {
@@ -644,7 +1119,11 @@ async function init() {
     "slider-crawl-rate",
     "slider-ctr",
     "slider-crawl-cost",
-    "slider-referral-val"
+    "slider-referral-val",
+    "slider-cache-savings",
+    "slider-strip-loss",
+    "slider-paywall-conv",
+    "slider-paywall-arpu"
   ];
   for (const id of sliderIds) {
     el(id).addEventListener("input", renderEconomics);
@@ -653,7 +1132,17 @@ async function init() {
   el("sync-ctr-btn").addEventListener("click", () => {
     if (!state.lastSnapshot || state.lastSnapshot.transclusionReads === 0) return;
     const pct = Math.min(15, Number((state.lastSnapshot.clickThroughRate * 100).toFixed(1)));
-    el("slider-ctr").value = String(pct);
+    inputEl("slider-ctr").value = String(pct);
+    if (
+      state.lastSnapshot.attributionSurvivalRate !== null &&
+      state.lastSnapshot.attributionSurvivalRate !== undefined
+    ) {
+      const observedLossPct = Math.min(
+        90,
+        Math.max(0, Math.round(((1 - state.lastSnapshot.attributionSurvivalRate) * 100) / 5) * 5)
+      );
+      inputEl("slider-strip-loss").value = String(observedLossPct);
+    }
     renderEconomics();
   });
 
@@ -667,7 +1156,11 @@ async function init() {
       originCrawlRate: 3.0,
       referralCtrPct: 0.4,
       crawlCostPer1k: 0.6,
-      referralValueUsd: 0.05
+      referralValueUsd: 0.05,
+      cacheSavingsPct: 40,
+      stripLossPct: 50,
+      paywallConvPct: 0.03,
+      paywallArpuUsd: 9
     });
   });
 
@@ -677,19 +1170,13 @@ async function init() {
       originCrawlRate: 2.5,
       referralCtrPct: 4.5,
       crawlCostPer1k: 0.5,
-      referralValueUsd: 0.08
+      referralValueUsd: 0.08,
+      cacheSavingsPct: 60,
+      stripLossPct: 15,
+      paywallConvPct: 0.02,
+      paywallArpuUsd: 8
     });
   });
-
-  try {
-    const { res, body } = await apiJson("/api/docs");
-    if (res.ok && Array.isArray(body.docs) && body.docs.length > 0) {
-      state.docs = body.docs;
-      populateDocSelectors();
-    }
-  } catch {
-    // Fallback to static PUBLISHER_DOCS module
-  }
 
   await loadLedger(state.sessionId);
 }

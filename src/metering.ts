@@ -1,4 +1,8 @@
 import {
+  DEFAULT_CACHE_SAVINGS_RATE,
+  DEFAULT_PAYWALL_CONVERSION_RATE,
+  DEFAULT_STRIP_LOSS_RATE,
+  DEFAULT_SUBSCRIPTION_ARPU_USD,
   PUBLISHER_DOCS,
   buildTextFragmentUrl,
   encodeTextFragmentComponent,
@@ -9,10 +13,15 @@ import {
   type PublisherDoc,
   type PublisherEconomicsSimulation,
   type PublisherSpan,
+  type ResolvedEconomicsInputs,
   type TextFragmentOptions
 } from "../public/lib/economics.js";
 
 export {
+  DEFAULT_CACHE_SAVINGS_RATE,
+  DEFAULT_PAYWALL_CONVERSION_RATE,
+  DEFAULT_STRIP_LOSS_RATE,
+  DEFAULT_SUBSCRIPTION_ARPU_USD,
   PUBLISHER_DOCS,
   buildTextFragmentUrl,
   encodeTextFragmentComponent,
@@ -26,6 +35,7 @@ export type {
   PublisherDoc,
   PublisherEconomicsSimulation,
   PublisherSpan,
+  ResolvedEconomicsInputs,
   TextFragmentOptions
 };
 
